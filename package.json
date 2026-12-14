@@ -4,14 +4,21 @@
   "private": true,
   "type": "module",
   "description": "Spark & Co: your personal assistant for Microsoft 365 and Google.",
-  "engines": { "node": ">=20" },
+  "engines": {
+    "node": ">=20"
+  },
   "scripts": {
     "start": "node server.js",
-    "test": "node --test"
+    "test": "node --test",
+    "cf:dev": "wrangler dev",
+    "cf:deploy": "wrangler deploy"
   },
   "dependencies": {
     "dotenv": "^16.4.7",
-    "express": "^4.21.2",
+    "express": "^5.3.0",
     "helmet": "^8.0.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.173.1"
   }
 }

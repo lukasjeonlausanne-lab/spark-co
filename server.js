@@ -2,13 +2,13 @@
 // Serves the site, handles Microsoft and Google sign-in (directly, or through
 // Nylas when NYLAS_API_KEY is set), reads each person's data on request and asks Azure OpenAI for a summary. There is no database:
 // sign-in lives in an encrypted cookie in the person's own browser.
-import 'dotenv/config';
 import express from 'express';
 import helmet from 'helmet';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
+import crypto from 'node:crypto';
 import { initKey, randomToken, pkceChallenge } from './lib/crypto.js';
 import { getSecure, setSecure, clearSecure } from './lib/cookies.js';
 import { providers, authorizeUrl, exchangeCode, refreshToken, idClaims, revoke } from './lib/providers.js';
@@ -20,12 +20,20 @@ import { localSummary, localAnswer } from './lib/local.js';
 import { validTz, dayRange } from './lib/time.js';
 import { allow } from './lib/limits.js';
 
-const DIR = path.dirname(fileURLToPath(import.meta.url));
+// On Cloudflare Workers there are no project files on disk: the worker passes
+// the page templates in, and Cloudflare serves public/ itself.
+let DIR = '.';
+try { DIR = path.dirname(fileURLToPath(import.meta.url)); } catch { /* not on disk */ }
 const ACCOUNT_MAX_AGE = 60 * 60 * 24 * 90; // 90 days
 const cookieName = (id) => `spark_${id}`;
 
-export function createApp(env = process.env) {
+export function createApp(env = process.env, opts = {}) {
   let secret = env.SESSION_SECRET;
+  // No SESSION_SECRET set? Derive the cookie key from the Nylas API key, which is
+  // already a server-side secret, so sign-ins survive restarts.
+  if ((!secret || secret.length < 32) && env.NYLAS_API_KEY) {
+    secret = Buffer.from(crypto.hkdfSync('sha256', env.NYLAS_API_KEY, 'spark-co', 'session-cookies', 48)).toString('base64url');
+  }
   if (!secret || secret.length < 32) {
     console.warn('[spark] SESSION_SECRET is missing or short; using a temporary one. People will be signed out when the server restarts.');
     secret = randomToken(48);
@@ -83,7 +91,8 @@ export function createApp(env = process.env) {
     next();
   };
   const limited = (name, max) => (req, res, next) => {
-    if (!allow(`${name}:${req.ip}`, max, 60 * 60 * 1000)) {
+    const who = req.get('cf-connecting-ip') || req.ip;
+    if (!allow(`${name}:${who}`, max, 60 * 60 * 1000)) {
       return res.status(429).json({ error: 'rate_limited', message: 'Too many requests. Try again later.' });
     }
     next();
@@ -311,7 +320,7 @@ export function createApp(env = process.env) {
     },
   };
   const page = (file) => async (req, res) => {
-    const html = (await readFile(path.join(DIR, 'public', file), 'utf8'))
+    const html = (opts.pages?.[file] ?? await readFile(path.join(DIR, 'public', file), 'utf8'))
       .replaceAll('{{COMPANY}}', escapeHtml(COMPANY))
       .replaceAll('{{CONTACT}}', CONTACT ? `<a href="mailto:${escapeHtml(CONTACT)}">${escapeHtml(CONTACT)}</a>` : 'the contact address on our website')
       .replaceAll('{{BASE}}', escapeHtml(BASE))
@@ -330,11 +339,16 @@ export function createApp(env = process.env) {
   app.get('/privacy', page('privacy.html'));
   app.get('/terms', page('terms.html'));
   app.get('/healthz', (req, res) => res.json({ ok: true }));
-  app.use(express.static(path.join(DIR, 'public'), {
-    index: 'index.html',
-    setHeaders: (res, file) => { if (file.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache'); },
-  }));
-  app.use((req, res) => res.status(404).sendFile(path.join(DIR, 'public', 'index.html')));
+  if (opts.staticFiles !== false) {
+    app.use(express.static(path.join(DIR, 'public'), {
+      index: 'index.html',
+      setHeaders: (res, file) => { if (file.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache'); },
+    }));
+  }
+  app.use((req, res) => {
+    if (opts.staticFiles === false || req.path.startsWith('/api/')) return res.status(404).json({ error: 'not_found', message: 'Not found.' });
+    res.status(404).sendFile(path.join(DIR, 'public', 'index.html'));
+  });
 
   app.locals.config = { BASE, SECURE, nylas: NYL.enabled, providers: Object.fromEntries(Object.values(PROV).map((p) => [p.id, p.enabled])), ai: AI.enabled, aiName: AI.enabled ? AI.name : '' };
   return app;
@@ -344,8 +358,11 @@ function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const app = createApp();
+let isMain = false;
+try { isMain = Boolean(process.argv?.[1]) && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url); } catch { /* not run directly */ }
+if (isMain) {
+  (await import('dotenv')).config();
+  const app = createApp(process.env);
   const port = Number(process.env.PORT) || 3000;
   app.listen(port, () => {
     const c = app.locals.config;

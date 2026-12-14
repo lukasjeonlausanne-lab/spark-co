@@ -116,6 +116,17 @@ The site runs on Render's free plan. To switch on sign-in and the AI, open the *
 
 Save, and Render restarts the site. `SESSION_SECRET` is created for you automatically.
 
+### Or host it on Cloudflare (free, never sleeps)
+
+The same code also runs on **Cloudflare Workers** (`worker.js` and `wrangler.jsonc`). Cloudflare serves the page files itself and runs sign-in and the API through the same server code. The free plan doesn't go to sleep, and every push to GitHub deploys automatically.
+
+1. Sign up at https://dash.cloudflare.com/sign-up.
+2. **Workers & Pages → Create → Import a repository**, connect GitHub and pick this project. Keep the deploy command `npx wrangler deploy`.
+3. In the new Worker: **Settings → Variables and Secrets → Add → Secret**, name `NYLAS_API_KEY`, and paste your Nylas key. Optionally add `GITHUB_MODELS_TOKEN` the same way.
+4. In Nylas, add the Worker's address to **Callback URIs**: `https://spark-co.YOUR-SUBDOMAIN.workers.dev/auth/microsoft/callback` and `/auth/google/callback`.
+
+`NYLAS_CLIENT_ID` and the other plain settings are already in `wrangler.jsonc`. The cookie key is derived from `NYLAS_API_KEY`, so no `SESSION_SECRET` is needed (you can still set one).
+
 **Free plan note:** the site goes to sleep after 15 minutes without visitors. The next visit wakes it in about a minute. Render's paid plans stay awake.
 
 ---

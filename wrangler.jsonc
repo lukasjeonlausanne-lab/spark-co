@@ -1,0 +1,22 @@
+// Cloudflare Workers settings for Spark & Co (free plan).
+// Secrets are not kept here: add NYLAS_API_KEY (and optionally GITHUB_MODELS_TOKEN)
+// in the Cloudflare dashboard under Settings → Variables and Secrets.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "spark-co",
+  "main": "worker.js",
+  "compatibility_date": "2025-10-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*", "/auth/*", "/privacy", "/terms", "/privacy.html", "/terms.html", "/healthz"]
+  },
+  "vars": {
+    "COMPANY_NAME": "Spark & Co",
+    "NYLAS_CLIENT_ID": "7ff95316-35ff-4330-8aaa-3bbace4b520b",
+    "NYLAS_API_URI": "https://api.us.nylas.com"
+  },
+  "observability": { "enabled": true }
+}
