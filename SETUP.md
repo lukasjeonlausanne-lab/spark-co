@@ -14,8 +14,7 @@ Spark is a personal assistant on its own website. People sign in with **Microsof
 | | What | Cost |
 |---|---|---|
 | 1 | An **Azure** account with an **Azure OpenAI** resource and a chat-model deployment | Pay per use |
-| 2 | A **Microsoft Entra** app registration (for Microsoft sign-in) | Free |
-| 3 | A **Google Cloud** OAuth client (for Google sign-in, optional) | Free; see the Google note below |
+| 2 | **Sign-in**: either a **Nylas** account (easiest), or your own Microsoft Entra app and Google Cloud client | Nylas: free for up to 5 connected accounts |
 | 4 | A **Render** account, where the site runs | Free plan |
 
 ---
@@ -29,7 +28,26 @@ Spark is a personal assistant on its own website. People sign in with **Microsof
 
 Spark calls the v1 Chat Completions API (`/openai/v1/chat/completions`) and asks for JSON output, so pick a model that supports JSON mode.
 
-## Step 2: Microsoft sign-in
+## Step 2 (easiest): sign-in through Nylas
+
+Nylas is a service that is already registered with Microsoft and Google, so you don't need an Azure app registration or a Google Cloud project for sign-in.
+
+1. Sign up at https://dashboard-v3.nylas.com. A **Sandbox** application is created for you.
+2. In that application, open **Hosted authentication → Callback URIs** and add both:
+   - `https://YOUR-SITE.onrender.com/auth/microsoft/callback`
+   - `https://YOUR-SITE.onrender.com/auth/google/callback`
+3. Copy the application's **Client ID**, and create an **API key** under **API Keys**.
+4. In Render → **Environment**, set `NYLAS_CLIENT_ID` and `NYLAS_API_KEY`. Both sign-in buttons then work.
+
+Things to know:
+- The free Sandbox allows **5 connected accounts in total**. Disconnecting an account in Spark frees its slot. Paid Nylas plans remove the limit.
+- Email and calendar pass through Nylas's servers on their way to Spark. Check this is acceptable for any company account.
+- Nylas reads Outlook mail and calendar, but **not Teams chats**.
+- If your Nylas account is in the EU region, set `NYLAS_API_URI` to `https://api.eu.nylas.com`.
+
+When `NYLAS_API_KEY` is set, Spark uses Nylas and ignores Steps 2b and 3.
+
+## Step 2b: your own Microsoft sign-in (instead of Nylas)
 
 1. Azure portal → **Microsoft Entra ID** → **App registrations** → **New registration**.
 2. **Name:** Spark.
@@ -47,7 +65,7 @@ Shortcut: `bash create-microsoft-signin.sh https://YOUR-SITE.onrender.com` in Az
 
 Teams chats only work with work or school accounts, not personal Microsoft accounts.
 
-## Step 3: Google sign-in (optional)
+## Step 3: your own Google sign-in (instead of Nylas, optional)
 
 1. Google Cloud console → create a project.
 2. **APIs & Services** → enable the **Gmail API** and the **Google Calendar API**.
@@ -78,9 +96,10 @@ The site runs on Render's free plan. To switch on sign-in and the AI, open the *
 | Name | Value |
 |---|---|
 | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT` | From Step 1 |
-| `MS_CLIENT_ID`, `MS_CLIENT_SECRET` | From Step 2. Or run `bash create-microsoft-signin.sh https://YOUR-SITE.onrender.com` in Azure Cloud Shell, which prints both |
+| `NYLAS_CLIENT_ID`, `NYLAS_API_KEY` | From Step 2 (Nylas). This is all sign-in needs |
+| `MS_CLIENT_ID`, `MS_CLIENT_SECRET` | Only without Nylas: from Step 2b. Or run `bash create-microsoft-signin.sh https://YOUR-SITE.onrender.com` in Azure Cloud Shell, which prints both |
 | `MS_TENANT` | Already `organizations`. Change it to your tenant ID to allow only your company |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Optional, from Step 3 |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Only without Nylas: from Step 3 |
 | `CONTACT_EMAIL` | Shown on the Privacy and Terms pages |
 
 Save, and Render restarts the site. `SESSION_SECRET` is created for you automatically.
@@ -115,7 +134,8 @@ Save, and Render restarts the site. `SESSION_SECRET` is created for you automati
 
 ```
 server.js            web server and routes
-lib/providers.js     Microsoft and Google sign-in
+lib/nylas.js         sign-in and reading through Nylas
+lib/providers.js     Microsoft and Google sign-in (without Nylas)
 lib/microsoft.js     reads Outlook mail, calendar and Teams chats (Microsoft Graph)
 lib/google.js        reads Gmail and Google Calendar
 lib/ai.js            Azure OpenAI summary and answers

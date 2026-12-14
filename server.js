@@ -1,6 +1,6 @@
 // Spark & Co web server.
-// Serves the site, handles Microsoft and Google sign-in, reads each person's
-// data on request and asks Azure OpenAI for a summary. There is no database:
+// Serves the site, handles Microsoft and Google sign-in (directly, or through
+// Nylas when NYLAS_API_KEY is set), reads each person's data on request and asks Azure OpenAI for a summary. There is no database:
 // sign-in lives in an encrypted cookie in the person's own browser.
 import 'dotenv/config';
 import express from 'express';
@@ -14,6 +14,7 @@ import { getSecure, setSecure, clearSecure } from './lib/cookies.js';
 import { providers, authorizeUrl, exchangeCode, refreshToken, idClaims, revoke } from './lib/providers.js';
 import { readMicrosoft } from './lib/microsoft.js';
 import { readGoogle } from './lib/google.js';
+import { nylasConfig, nylasAuthUrl, nylasExchange, nylasDelete, readNylas } from './lib/nylas.js';
 import { aiConfig, writeSummary, answerQuestion } from './lib/ai.js';
 import { validTz, dayRange } from './lib/time.js';
 import { allow } from './lib/limits.js';
@@ -35,6 +36,16 @@ export function createApp(env = process.env) {
   const ORIGIN = new URL(BASE).origin;
   const SECURE = BASE.startsWith('https://');
   const PROV = providers(env);
+  // With Nylas set up, both sign-ins go through Nylas instead of Spark's own registrations.
+  const NYL = nylasConfig(env);
+  for (const p of Object.values(PROV)) {
+    p.via = NYL.enabled ? 'nylas' : 'direct';
+    if (NYL.enabled) p.enabled = true;
+  }
+  const COVERS = {
+    microsoft: NYL.enabled ? 'Outlook · Calendar' : 'Outlook · Calendar · Teams',
+    google: 'Gmail · Calendar',
+  };
   const AI = aiConfig(env);
   const COMPANY = env.COMPANY_NAME || 'Spark & Co';
   const CONTACT = env.CONTACT_EMAIL || '';
@@ -53,7 +64,7 @@ export function createApp(env = process.env) {
         fontSrc: ["'self'", 'https://fonts.gstatic.com'],
         imgSrc: ["'self'", 'data:'],
         connectSrc: ["'self'"],
-        formAction: ["'self'", 'https://login.microsoftonline.com', 'https://accounts.google.com'],
+        formAction: ["'self'", 'https://login.microsoftonline.com', 'https://accounts.google.com', ...(NYL.enabled ? [new URL(NYL.api).origin] : [])],
         frameAncestors: FRAMERS,
         baseUri: ["'self'"],
         objectSrc: ["'none'"],
@@ -78,14 +89,23 @@ export function createApp(env = process.env) {
   };
   const fail = (res, status, error, message) => res.status(status).json({ error, message });
 
+  // A saved sign-in only counts if it matches how sign-in works right now.
+  function savedAccount(req, p) {
+    if (!p.enabled) return null;
+    const c = getSecure(req, cookieName(p.id));
+    if (!c) return null;
+    return (p.via === 'nylas' ? c.g : c.rt) ? c : null;
+  }
+
   function accountsFor(req) {
     const out = {};
     for (const p of Object.values(PROV)) {
-      const c = p.enabled ? getSecure(req, cookieName(p.id)) : null;
-      out[p.id] = { available: p.enabled, connected: Boolean(c), name: c?.name || '', email: c?.email || '' };
+      const c = savedAccount(req, p);
+      out[p.id] = { available: p.enabled, connected: Boolean(c), name: c?.name || '', email: c?.email || '', covers: COVERS[p.id] };
     }
     return out;
   }
+  const signedOut = (p) => ({ available: p.enabled, connected: false, name: '', email: '', covers: COVERS[p.id] });
 
   // ----- sign-in -----
   app.get('/auth/:provider', (req, res) => {
@@ -93,8 +113,11 @@ export function createApp(env = process.env) {
     if (!p || !p.enabled) return res.status(404).send('This sign-in is not set up.');
     const state = randomToken(24);
     const verifier = randomToken(48);
+    const redirectUri = `${BASE}/auth/${p.id}/callback`;
     setSecure(res, 'spark_oauth', { p: p.id, state, verifier, exp: Date.now() + 10 * 60 * 1000 }, { maxAgeSec: 600, secure: SECURE });
-    res.redirect(authorizeUrl(p, { redirectUri: `${BASE}/auth/${p.id}/callback`, state, challenge: pkceChallenge(verifier) }));
+    res.redirect(p.via === 'nylas'
+      ? nylasAuthUrl(NYL, { provider: p.id, redirectUri, state })
+      : authorizeUrl(p, { redirectUri, state, challenge: pkceChallenge(verifier) }));
   });
 
   app.get('/auth/:provider/callback', async (req, res) => {
@@ -104,8 +127,14 @@ export function createApp(env = process.env) {
     if (!p || !p.enabled) return res.redirect('/');
     const back = (q) => res.redirect(`/?${q}=${p.id}#sources`);
     if (req.query.error || !req.query.code) return back('auth_error');
-    if (!pending || pending.p !== p.id || pending.state !== req.query.state) return back('auth_error');
+    if (!pending || pending.p !== p.id || pending.state !== req.query.state || pending.exp < Date.now()) return back('auth_error');
     try {
+      if (p.via === 'nylas') {
+        const g = await nylasExchange(NYL, { code: String(req.query.code), redirectUri: `${BASE}/auth/${p.id}/callback` });
+        if (!g.grantId) return back('auth_error');
+        setSecure(res, cookieName(p.id), { g: g.grantId, name: g.name, email: g.email }, { maxAgeSec: ACCOUNT_MAX_AGE, secure: SECURE });
+        return back('connected');
+      }
       const tokens = await exchangeCode(p, { code: String(req.query.code), redirectUri: `${BASE}/auth/${p.id}/callback`, verifier: pending.verifier });
       if (!tokens.refresh_token) return back('auth_error');
       const claims = idClaims(tokens.id_token);
@@ -126,8 +155,9 @@ export function createApp(env = process.env) {
     if (!p) return fail(res, 404, 'unknown_provider', 'Unknown account type.');
     const c = getSecure(req, cookieName(p.id));
     clearSecure(res, cookieName(p.id), { secure: SECURE });
-    if (c?.rt) await revoke(p, c.rt);
-    res.json({ ok: true, accounts: { ...accountsFor(req), [p.id]: { available: p.enabled, connected: false, name: '', email: '' } } });
+    if (c?.g && NYL.enabled) await nylasDelete(NYL, c.g);
+    else if (c?.rt) await revoke(p, c.rt);
+    res.json({ ok: true, accounts: { ...accountsFor(req), [p.id]: signedOut(p) } });
   });
 
   // ----- API -----
@@ -139,8 +169,9 @@ export function createApp(env = process.env) {
   // Swap the stored refresh token for a short-lived access token.
   async function accessToken(req, res, id) {
     const p = PROV[id];
-    const c = p.enabled ? getSecure(req, cookieName(id)) : null;
+    const c = savedAccount(req, p);
     if (!c) return { missing: true };
+    if (p.via === 'nylas') return { grant: c.g, account: c };
     try {
       const t = await refreshToken(p, c.rt);
       if (t.refresh_token && t.refresh_token !== c.rt) {
@@ -167,7 +198,18 @@ export function createApp(env = process.env) {
       const a = await accessToken(req, res, id);
       if (a.missing) return;
       if (a.expired) { expired.push(id); data.notes.push(`${PROV[id].name} needs you to sign in again.`); return; }
-      const part = id === 'microsoft'
+      let part;
+      if (a.grant) {
+        try {
+          part = await readNylas(NYL, a.grant, { provider: id, tz, mailSince: since, calStart: calRange.start, calEnd: calRange.end, myEmail: a.account.email });
+        } catch (e) {
+          if (!e.grantGone) throw e;
+          clearSecure(res, cookieName(id), { secure: SECURE });
+          expired.push(id);
+          data.notes.push(`${PROV[id].name} needs you to sign in again.`);
+          return;
+        }
+      } else part = id === 'microsoft'
         ? await readMicrosoft(a.token, { tz, mailSince: since, calStart: calRange.start, calEnd: calRange.end, chatSince: since, myName: a.account.name })
         : await readGoogle(a.token, { tz, mailDays: wide ? 3 : 1, calStart: calRange.start, calEnd: calRange.end });
       data.mail.push(...part.mail);
@@ -237,7 +279,7 @@ export function createApp(env = process.env) {
     const a = accountsFor(req);
     const set = [].concat(res.getHeader('Set-Cookie') || []);
     for (const id of Object.keys(a)) {
-      if (set.some((c) => c.startsWith(`${cookieName(id)}.0=;`))) a[id] = { ...a[id], connected: false, name: '', email: '' };
+      if (set.some((c) => c.startsWith(`${cookieName(id)}.0=;`))) a[id] = signedOut(PROV[id]);
     }
     return a;
   }
@@ -247,7 +289,14 @@ export function createApp(env = process.env) {
     const html = (await readFile(path.join(DIR, 'public', file), 'utf8'))
       .replaceAll('{{COMPANY}}', escapeHtml(COMPANY))
       .replaceAll('{{CONTACT}}', CONTACT ? `<a href="mailto:${escapeHtml(CONTACT)}">${escapeHtml(CONTACT)}</a>` : 'the contact address on our website')
-      .replaceAll('{{BASE}}', escapeHtml(BASE));
+      .replaceAll('{{BASE}}', escapeHtml(BASE))
+      .replaceAll('{{MS_TEAMS}}', NYL.enabled ? '' : ' and Microsoft Teams chats')
+      .replaceAll('{{VIA}}', NYL.enabled
+        ? '<p>Signing in and reading are handled by <a href="https://www.nylas.com/privacy-policy/" rel="noopener">Nylas, Inc.</a>, a service that connects to Microsoft and Google for Spark. Your email and calendar pass through Nylas on their way to Spark.</p>'
+        : '')
+      .replaceAll('{{DISCONNECT}}', NYL.enabled
+        ? 'This deletes the sign-in cookie and removes Spark’s access through Nylas.'
+        : 'This deletes the sign-in cookie, and for Google also revokes Spark’s access.');
     res.type('html').send(html);
   };
   app.get(['/privacy.html', '/terms.html'], (req, res) => res.redirect(301, req.path.replace('.html', '')));
@@ -260,7 +309,7 @@ export function createApp(env = process.env) {
   }));
   app.use((req, res) => res.status(404).sendFile(path.join(DIR, 'public', 'index.html')));
 
-  app.locals.config = { BASE, SECURE, providers: Object.fromEntries(Object.values(PROV).map((p) => [p.id, p.enabled])), ai: AI.enabled };
+  app.locals.config = { BASE, SECURE, nylas: NYL.enabled, providers: Object.fromEntries(Object.values(PROV).map((p) => [p.id, p.enabled])), ai: AI.enabled };
   return app;
 }
 
@@ -274,6 +323,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   app.listen(port, () => {
     const c = app.locals.config;
     console.log(`Spark & Co is running at ${c.BASE}`);
+    if (c.nylas) console.log('  Sign-in:           through Nylas');
     console.log(`  Microsoft sign-in: ${c.providers.microsoft ? 'ready' : 'not set up'}`);
     console.log(`  Google sign-in:    ${c.providers.google ? 'ready' : 'not set up'}`);
     console.log(`  Azure OpenAI:      ${c.ai ? 'ready' : 'not set up'}`);

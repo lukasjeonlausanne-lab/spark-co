@@ -19,6 +19,13 @@ services:
         value: organizations
       - key: CONTACT_EMAIL
         sync: false
+      # Sign-in through Nylas (no Azure app or Google Cloud project needed)
+      - key: NYLAS_API_KEY
+        sync: false
+      - key: NYLAS_CLIENT_ID
+        sync: false
+      - key: NYLAS_API_URI
+        value: https://api.us.nylas.com
       - key: AZURE_OPENAI_ENDPOINT
         sync: false
       - key: AZURE_OPENAI_API_KEY

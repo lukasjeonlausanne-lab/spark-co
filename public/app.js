@@ -115,6 +115,7 @@ function applyAccounts(acc) {
     S[s.id].state = !a.available ? 'unavailable' : a.connected ? 'linked' : 'ready';
     S[s.id].name = a.name || '';
     S[s.id].email = a.email || '';
+    if (a.covers) s.covers = a.covers;
   }
   renderSources();
 }
