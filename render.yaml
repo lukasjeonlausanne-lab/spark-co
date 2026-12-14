@@ -26,6 +26,9 @@ services:
         sync: false
       - key: NYLAS_API_URI
         value: https://api.us.nylas.com
+      # Free AI through GitHub Models (a GitHub token with "Models: read")
+      - key: GITHUB_MODELS_TOKEN
+        sync: false
       - key: AZURE_OPENAI_ENDPOINT
         sync: false
       - key: AZURE_OPENAI_API_KEY

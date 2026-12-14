@@ -2,7 +2,7 @@
 
 Spark is a personal assistant on its own website. People sign in with **Microsoft 365** (Outlook, Calendar, Teams) or **Google** (Gmail, Calendar), press the blue spark, and Spark tells them what matters today, out loud if they like. They can then ask follow-up questions by typing or speaking.
 
-- **AI:** Microsoft Azure OpenAI, in your own Azure account.
+- **AI:** works without any AI key, using Spark's built-in assistant. For AI-written summaries, add a free **GitHub Models** token, or **Microsoft Azure OpenAI**.
 - **Read-only:** Spark can't send, change or delete anything.
 - **No database:** nothing is stored on the server. Each person's sign-in is kept in an encrypted cookie in their own browser.
 - **Hosting:** a small Node.js app on Render (free plan), deployed from this GitHub project.
@@ -13,13 +13,24 @@ Spark is a personal assistant on its own website. People sign in with **Microsof
 
 | | What | Cost |
 |---|---|---|
-| 1 | An **Azure** account with an **Azure OpenAI** resource and a chat-model deployment | Pay per use |
+| 1 | Optional AI: a **GitHub** token for GitHub Models, or an **Azure OpenAI** resource | GitHub Models: free, with daily limits. Azure: pay per use |
 | 2 | **Sign-in**: either a **Nylas** account (easiest), or your own Microsoft Entra app and Google Cloud client | Nylas: free for up to 5 connected accounts |
 | 4 | A **Render** account, where the site runs | Free plan |
 
 ---
 
-## Step 1: Azure OpenAI
+## Step 1: AI (optional)
+
+Without any AI key, Spark's **built-in assistant** sorts mail and calendar into the summary and answers simple questions by searching them. It also takes over whenever the AI service is busy or down. For summaries and answers written by AI, use one of these:
+
+**Free: GitHub Models** (run by GitHub, a Microsoft company)
+1. Open https://github.com/settings/personal-access-tokens/new.
+2. Name it `Spark`, choose an expiry, and under **Permissions → Account permissions** set **Models** to **Read-only**.
+3. Click **Generate token**, copy it, and set it in Render as `GITHUB_MODELS_TOKEN`.
+
+The free tier has daily request limits and smaller inputs, which is fine for a few people. Spark uses `openai/gpt-4.1-mini` unless you set `GITHUB_MODELS_MODEL`.
+
+**Paid: Azure OpenAI** (used first if both are set)
 
 1. In the Azure portal, create an **Azure OpenAI** resource (it may appear under **Azure AI Foundry**).
 2. Deploy a chat model, for example a current GPT "mini" model, and note its **deployment name**.
@@ -95,7 +106,8 @@ The site runs on Render's free plan. To switch on sign-in and the AI, open the *
 
 | Name | Value |
 |---|---|
-| `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT` | From Step 1 |
+| `GITHUB_MODELS_TOKEN` | Optional, free AI, from Step 1 |
+| `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT` | Optional, from Step 1 |
 | `NYLAS_CLIENT_ID`, `NYLAS_API_KEY` | From Step 2 (Nylas). This is all sign-in needs |
 | `MS_CLIENT_ID`, `MS_CLIENT_SECRET` | Only without Nylas: from Step 2b. Or run `bash create-microsoft-signin.sh https://YOUR-SITE.onrender.com` in Azure Cloud Shell, which prints both |
 | `MS_TENANT` | Already `organizations`. Change it to your tenant ID to allow only your company |
@@ -116,7 +128,7 @@ Save, and Render restarts the site. `SESSION_SECRET` is created for you automati
 | `/auth/microsoft`, `/auth/google` | Sign in (OAuth with PKCE). The refresh token is sealed with AES-256-GCM into an HttpOnly cookie |
 | `/auth/<provider>/disconnect` | Clears the cookie; for Google, also revokes access |
 | `/api/me` | Which accounts this browser has connected |
-| `/api/brief` | Reads the last 24 hours of mail and chats plus today's calendar, then asks Azure OpenAI for the summary |
+| `/api/brief` | Reads the last 24 hours of mail and chats plus today's calendar, then writes the summary (with AI if set, otherwise the built-in assistant) |
 | `/api/ask` | Answers a question from the last 3 days of mail and chats plus the next 7 days of calendar |
 | `/privacy`, `/terms` | Legal pages, filled in with `COMPANY_NAME` and `CONTACT_EMAIL` |
 
@@ -138,7 +150,8 @@ lib/nylas.js         sign-in and reading through Nylas
 lib/providers.js     Microsoft and Google sign-in (without Nylas)
 lib/microsoft.js     reads Outlook mail, calendar and Teams chats (Microsoft Graph)
 lib/google.js        reads Gmail and Google Calendar
-lib/ai.js            Azure OpenAI summary and answers
+lib/ai.js            AI summary and answers (Azure OpenAI or GitHub Models)
+lib/local.js         built-in assistant, used when no AI is set or it fails
 lib/crypto.js        cookie encryption
 public/              the website (index.html, app.js, privacy.html, terms.html, logo)
 test/                automated tests with simulated services

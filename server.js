@@ -16,6 +16,7 @@ import { readMicrosoft } from './lib/microsoft.js';
 import { readGoogle } from './lib/google.js';
 import { nylasConfig, nylasAuthUrl, nylasExchange, nylasDelete, readNylas } from './lib/nylas.js';
 import { aiConfig, writeSummary, answerQuestion } from './lib/ai.js';
+import { localSummary, localAnswer } from './lib/local.js';
 import { validTz, dayRange } from './lib/time.js';
 import { allow } from './lib/limits.js';
 
@@ -163,7 +164,8 @@ export function createApp(env = process.env) {
   // ----- API -----
   app.get('/api/me', (req, res) => {
     res.set('Cache-Control', 'no-store');
-    res.json({ accounts: accountsFor(req), ai: AI.enabled });
+    // The built-in assistant always works; ai_service says whether a real AI writes the answers.
+    res.json({ accounts: accountsFor(req), ai: true, ai_service: AI.enabled ? AI.name : '' });
   });
 
   // Swap the stored refresh token for a short-lived access token.
@@ -232,26 +234,27 @@ export function createApp(env = process.env) {
     };
   }
 
-  function aiFailure(res, e) {
-    if (e.name === 'AbortError') return fail(res, 504, 'timeout', 'That took too long. Try again.');
-    if (e.code === 'ai_filtered') return fail(res, 422, 'ai_filtered', 'The AI service declined part of this content.');
-    if (e.code === 'ai_busy') return fail(res, 429, 'ai_busy', 'The AI service is busy. Try again shortly.');
-    console.error('[ai]', e.status || '', e.message);
-    return fail(res, 502, 'ai_error', 'Could not reach the AI service. Try again.');
-  }
-
   app.post('/api/brief', sameOrigin, limited('brief', 30), async (req, res) => {
     res.set('Cache-Control', 'no-store');
     const r = readRequest(req);
     if (!r.sources.length) return fail(res, 401, 'no_accounts', 'Connect an account first.');
-    if (!AI.enabled) return fail(res, 503, 'ai_not_configured', 'The AI service is not set up yet.');
+    let data;
     try {
-      const { data } = await gather(req, res, { ...r, wide: false });
-      const summary = await writeSummary(AI, data, { ...r, signal: AbortSignal.timeout(90000) });
-      res.json({ brief: summary, accounts: accountsAfter(req, res) });
+      ({ data } = await gather(req, res, { ...r, wide: false }));
     } catch (e) {
-      aiFailure(res, e);
+      console.error('[read]', e.status || '', e.message);
+      return fail(res, 502, 'read_error', 'Could not read your accounts. Try again.');
     }
+    let summary;
+    if (AI.enabled) {
+      try {
+        summary = await writeSummary(AI, data, { ...r, signal: AbortSignal.timeout(90000) });
+      } catch (e) {
+        // If the AI service fails, still give the person their day.
+        console.error('[ai]', e.status || '', e.code || '', e.message);
+      }
+    }
+    res.json({ brief: summary || localSummary(data, r), accounts: accountsAfter(req, res) });
   });
 
   app.post('/api/ask', sameOrigin, limited('ask', 120), async (req, res) => {
@@ -260,18 +263,26 @@ export function createApp(env = process.env) {
     const question = String(req.body?.question || '').trim();
     if (!question) return fail(res, 400, 'empty', 'Ask a question.');
     if (!r.sources.length) return fail(res, 401, 'no_accounts', 'Connect an account first.');
-    if (!AI.enabled) return fail(res, 503, 'ai_not_configured', 'The AI service is not set up yet.');
+    let data;
     try {
-      const { data } = await gather(req, res, { ...r, wide: true });
-      const answer = await answerQuestion(AI, data, { ...r, signal: AbortSignal.timeout(60000) }, {
-        question,
-        history: Array.isArray(req.body?.history) ? req.body.history : [],
-        summary: req.body?.brief,
-      });
-      res.json({ answer, accounts: accountsAfter(req, res) });
+      ({ data } = await gather(req, res, { ...r, wide: true }));
     } catch (e) {
-      aiFailure(res, e);
+      console.error('[read]', e.status || '', e.message);
+      return fail(res, 502, 'read_error', 'Could not read your accounts. Try again.');
     }
+    let answer = '';
+    if (AI.enabled) {
+      try {
+        answer = await answerQuestion(AI, data, { ...r, signal: AbortSignal.timeout(60000) }, {
+          question,
+          history: Array.isArray(req.body?.history) ? req.body.history : [],
+          summary: req.body?.brief,
+        });
+      } catch (e) {
+        console.error('[ai]', e.status || '', e.code || '', e.message);
+      }
+    }
+    res.json({ answer: answer || localAnswer(data, r, question), accounts: accountsAfter(req, res) });
   });
 
   // Account status after this request (cookies cleared during it count as gone).
@@ -285,11 +296,27 @@ export function createApp(env = process.env) {
   }
 
   // ----- pages -----
+  const AI_TEXT = {
+    azure: {
+      use: `It sends a shortened version to Microsoft Azure OpenAI, in ${escapeHtml(COMPANY)}’s own Azure account, to write your summary or answer, and shows the result in your browser.`,
+      section: '<h2>Azure OpenAI</h2>\n<p>Under Microsoft’s terms, prompts and responses sent to Azure OpenAI are not available to OpenAI and are not used to improve OpenAI models. Microsoft runs content filtering and abuse monitoring on the service. Microsoft explains the details in <a href="https://learn.microsoft.com/legal/cognitive-services/openai/data-privacy" rel="noopener">Data, privacy and security for Azure OpenAI</a>.</p>',
+    },
+    github: {
+      use: 'It sends a shortened version to GitHub Models, an AI service run by GitHub (a Microsoft company), to write your summary or answer, and shows the result in your browser.',
+      section: '<h2>GitHub Models</h2>\n<p>GitHub explains how it handles prompts and responses in its <a href="https://docs.github.com/github-models" rel="noopener">GitHub Models documentation</a> and the <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">GitHub Privacy Statement</a>.</p>',
+    },
+    none: {
+      use: 'Spark’s built-in assistant sorts them on Spark’s server to write your summary or answer, and shows the result in your browser. Nothing is sent to an AI service.',
+      section: '',
+    },
+  };
   const page = (file) => async (req, res) => {
     const html = (await readFile(path.join(DIR, 'public', file), 'utf8'))
       .replaceAll('{{COMPANY}}', escapeHtml(COMPANY))
       .replaceAll('{{CONTACT}}', CONTACT ? `<a href="mailto:${escapeHtml(CONTACT)}">${escapeHtml(CONTACT)}</a>` : 'the contact address on our website')
       .replaceAll('{{BASE}}', escapeHtml(BASE))
+      .replaceAll('{{AI_USE}}', AI_TEXT[AI.kind].use)
+      .replaceAll('{{AI_SECTION}}', AI_TEXT[AI.kind].section)
       .replaceAll('{{MS_TEAMS}}', NYL.enabled ? '' : ' and Microsoft Teams chats')
       .replaceAll('{{VIA}}', NYL.enabled
         ? '<p>Signing in and reading are handled by <a href="https://www.nylas.com/privacy-policy/" rel="noopener">Nylas, Inc.</a>, a service that connects to Microsoft and Google for Spark. Your email and calendar pass through Nylas on their way to Spark.</p>'
@@ -309,7 +336,7 @@ export function createApp(env = process.env) {
   }));
   app.use((req, res) => res.status(404).sendFile(path.join(DIR, 'public', 'index.html')));
 
-  app.locals.config = { BASE, SECURE, nylas: NYL.enabled, providers: Object.fromEntries(Object.values(PROV).map((p) => [p.id, p.enabled])), ai: AI.enabled };
+  app.locals.config = { BASE, SECURE, nylas: NYL.enabled, providers: Object.fromEntries(Object.values(PROV).map((p) => [p.id, p.enabled])), ai: AI.enabled, aiName: AI.enabled ? AI.name : '' };
   return app;
 }
 
@@ -326,6 +353,6 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (c.nylas) console.log('  Sign-in:           through Nylas');
     console.log(`  Microsoft sign-in: ${c.providers.microsoft ? 'ready' : 'not set up'}`);
     console.log(`  Google sign-in:    ${c.providers.google ? 'ready' : 'not set up'}`);
-    console.log(`  Azure OpenAI:      ${c.ai ? 'ready' : 'not set up'}`);
+    console.log(`  AI:                ${c.aiName || 'built-in assistant (no AI key set)'}`);
   });
 }

@@ -152,6 +152,8 @@ async function loadMe() {
   try {
     const j = await api('/api/me');
     aiReady = j.ai !== false;
+    const by = $('#aiBy');
+    if (by) by.textContent = j.ai_service ? `AI by ${j.ai_service}` : 'Built-in assistant';
     applyAccounts(j.accounts);
     maybeAuto();
   } catch {
