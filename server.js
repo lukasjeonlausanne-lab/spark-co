@@ -135,8 +135,8 @@ export function createApp(env = process.env, opts = {}) {
     const p = PROV[req.params.provider];
     const pending = getSecure(req, 'spark_oauth');
     clearSecure(res, 'spark_oauth', { secure: SECURE });
-    if (!p || !p.enabled) return res.redirect('/');
-    const back = (q) => res.redirect(`/?${q}=${p.id}#sources`);
+    if (!p || !p.enabled) return res.redirect('/app');
+    const back = (q) => res.redirect(`/app?${q}=${p.id}#sources`);
     if (req.query.error || !req.query.code) return back('auth_error');
     if (!pending || pending.p !== p.id || pending.state !== req.query.state || pending.exp < Date.now()) return back('auth_error');
     try {
@@ -343,6 +343,7 @@ export function createApp(env = process.env, opts = {}) {
   if (opts.staticFiles !== false) {
     app.use(express.static(path.join(DIR, 'public'), {
       index: 'index.html',
+      extensions: ['html'],
       setHeaders: (res, file) => { if (file.endsWith('.html')) res.setHeader('Cache-Control', 'no-cache'); },
     }));
   }

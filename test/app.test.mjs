@@ -138,6 +138,10 @@ test('home page and account status load', async () => {
   const html = await home.text();
   assert.match(html, /Spark/);
   assert.match(home.headers.get('content-security-policy'), /script-src 'self'/);
+  assert.match(html, /landing\.js/);
+  const appPage = await realFetch(local + '/app');
+  assert.equal(appPage.status, 200);
+  assert.match(await appPage.text(), /src="\/app\.js"/);
   const me = await (await realFetch(local + '/api/me')).json();
   assert.equal(me.accounts.microsoft.available, true);
   assert.equal(me.accounts.microsoft.connected, false);
@@ -157,7 +161,7 @@ test('Microsoft sign-in uses PKCE and read-only scopes', async () => {
   assert.equal(loc.searchParams.get('code_challenge_method'), 'S256');
   assert.match(loc.searchParams.get('scope'), /Mail\.Read Calendars\.Read Chat\.Read/);
   assert.doesNotMatch(loc.searchParams.get('scope'), /Write|Send/);
-  assert.equal(cb.headers.get('location'), '/?connected=microsoft#sources');
+  assert.equal(cb.headers.get('location'), '/app?connected=microsoft#sources');
   assert.ok(jar['spark_microsoft.0']);
   const me = await (await realFetch(local + '/api/me', { headers: { cookie: cookieHeader(jar) } })).json();
   assert.equal(me.accounts.microsoft.connected, true);
@@ -169,7 +173,7 @@ test('callback with a wrong state is refused', async () => {
   const start = await realFetch(`${local}/auth/microsoft`, { redirect: 'manual' });
   cookiesFrom(start, jar);
   const cb = await realFetch(`${local}/auth/microsoft/callback?code=abc&state=wrong`, { redirect: 'manual', headers: { cookie: cookieHeader(jar) } });
-  assert.equal(cb.headers.get('location'), '/?auth_error=microsoft#sources');
+  assert.equal(cb.headers.get('location'), '/app?auth_error=microsoft#sources');
 });
 
 test('Start my day reads Microsoft and Google and returns a summary', async () => {

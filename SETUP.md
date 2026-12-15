@@ -129,7 +129,8 @@ Any other Node.js host works too: run `npm ci --omit=dev` and `npm start`, and s
 
 | Address | What it does |
 |---|---|
-| `/` | The Spark page |
+| `/` | The landing page |
+| `/app` | The assistant itself |
 | `/auth/microsoft`, `/auth/google` | Sign in (OAuth with PKCE). The refresh token is sealed with AES-256-GCM into an HttpOnly cookie |
 | `/auth/<provider>/disconnect` | Clears the cookie; for Google, also revokes access |
 | `/api/me` | Which accounts this browser has connected |
@@ -160,7 +161,7 @@ lib/local.js         built-in assistant, used when no AI is set or it fails
 lib/crypto.js        cookie encryption
 worker.js            Cloudflare Workers entry point
 wrangler.jsonc       Cloudflare settings
-public/              the website (index.html, app.js, privacy.html, terms.html, logo)
+public/              the website (index.html landing page, app.html and app.js assistant, privacy.html, terms.html, logo)
 test/                automated tests with simulated services
 ```
 
