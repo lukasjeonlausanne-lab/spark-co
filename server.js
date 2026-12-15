@@ -265,7 +265,8 @@ export function createApp(env = process.env, opts = {}) {
         console.error('[ai]', e.status || '', e.code || '', e.message);
       }
     }
-    res.json({ brief: summary || localSummary(data, r), accounts: accountsAfter(req, res) });
+    // "by" names the AI that wrote this summary, or is empty when the built-in assistant did.
+    res.json({ brief: summary || localSummary(data, r), by: summary ? AI.name : '', accounts: accountsAfter(req, res) });
   });
 
   app.post('/api/ask', sameOrigin, limited('ask', 120), async (req, res) => {
@@ -293,7 +294,7 @@ export function createApp(env = process.env, opts = {}) {
         console.error('[ai]', e.status || '', e.code || '', e.message);
       }
     }
-    res.json({ answer: answer || localAnswer(data, r, question), accounts: accountsAfter(req, res) });
+    res.json({ answer: answer || localAnswer(data, r, question), by: answer ? AI.name : '', accounts: accountsAfter(req, res) });
   });
 
   // Account status after this request (cookies cleared during it count as gone).
@@ -315,6 +316,10 @@ export function createApp(env = process.env, opts = {}) {
     github: {
       use: 'It sends a shortened version to GitHub Models, an AI service run by GitHub (a Microsoft company), to write your summary or answer, and shows the result in your browser.',
       section: '<h2>GitHub Models</h2>\n<p>GitHub explains how it handles prompts and responses in its <a href="https://docs.github.com/github-models" rel="noopener">GitHub Models documentation</a> and the <a href="https://docs.github.com/site-policy/privacy-policies/github-general-privacy-statement" rel="noopener">GitHub Privacy Statement</a>.</p>',
+    },
+    workers: {
+      use: 'It sends a shortened version to Cloudflare Workers AI, which runs in the same Cloudflare account that hosts this website, to write your summary or answer, and shows the result in your browser.',
+      section: '<h2>Cloudflare Workers AI</h2>\n<p>Cloudflare states that content processed by Workers AI is not used to train AI models, and that inputs and outputs are not kept once the request is answered. Cloudflare explains the details in <a href="https://developers.cloudflare.com/workers-ai/platform/data-usage/" rel="noopener">Workers AI data usage</a>. If the AI is unavailable, Spark’s built-in assistant answers instead, without any AI service.</p>',
     },
     none: {
       use: 'Spark’s built-in assistant sorts them on Spark’s server to write your summary or answer, and shows the result in your browser. Nothing is sent to an AI service.',

@@ -151,12 +151,16 @@ function renderAccList() {
     return `<div class="it"><span>${esc(s.name)}<small>${esc(sub)}</small></span>${right}</div>`;
   }).join('');
 }
+// Who wrote the latest summary or answer: an AI service, or the built-in assistant.
+function showBy(name) {
+  const by = $('#aiBy');
+  if (by) by.textContent = name ? TP('p_ai_by', { name }) : T('Built-in assistant');
+}
 async function loadMe() {
   try {
     const j = await api('/api/me');
     aiReady = j.ai !== false;
-    const by = $('#aiBy');
-    if (by) by.textContent = j.ai_service ? TP('p_ai_by', { name: j.ai_service }) : T('Built-in assistant');
+    showBy(j.ai_service);
     applyAccounts(j.accounts);
     maybeAuto();
   } catch {
@@ -249,6 +253,7 @@ async function runBrief() {
     const j = await api('/api/brief', { tz, lang: prefs.lang, name: prefs.name, sources: src.map((s) => s.id) }, ctl.signal);
     if (j.accounts) applyAccounts(j.accounts);
     render(j.brief);
+    if ('by' in j) showBy(j.by);
     const notes = (j.brief.notes || []).join(' ');
     setState(TP('p_updated', { t: new Date().toLocaleTimeString(I18N.locale, { hour: '2-digit', minute: '2-digit' }) }));
     if (notes) help(notes);
@@ -277,6 +282,7 @@ async function ask(q) {
     const j = await api('/api/ask', { question: q, history: chat.slice(-9, -1), brief, tz, lang: prefs.lang, name: prefs.name, sources: src.map((s) => s.id) });
     if (j.accounts) applyAccounts(j.accounts);
     el.textContent = j.answer || '…';
+    if ('by' in j) showBy(j.by);
     chat.push({ role: 'assistant', content: j.answer || '' });
     if (prefs.auto) speak(j.answer);
   } catch (e) {

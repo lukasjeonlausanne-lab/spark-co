@@ -144,3 +144,57 @@ test('privacy page describes the AI actually in use', async () => {
   assert.match(await (await realFetch(`${local}/privacy`)).text(), /Nothing is sent to an AI service/);
   assert.match(await (await realFetch(`${withGithub}/privacy`)).text(), /GitHub Models/);
 });
+
+// Cloudflare Workers AI through a stand-in for the AI binding.
+let workersMode = 'ok';
+const workersCalls = [];
+const fakeAI = {
+  async run(model, input) {
+    workersCalls.push({ model, input });
+    if (workersMode === 'quota') throw new Error('4006: you have used up your daily free allocation of 10,000 neurons');
+    const isBrief = /Reply with ONLY one JSON object/.test(input.messages[0].content);
+    if (isBrief) {
+      const text = `<think>Let me look at the mail.</think>Here you go:\n${JSON.stringify({ headline: '미나의 계약서에 서명하세요', spoken: '오늘 미나가 기다립니다.', stats: { mail: 2, meetings: 1, chat: 0 }, priorities: [{ title: '계약서 서명', why: '오후 5시까지', when: '17:00', level: 'high' }], schedule: [], mail: [], chat: [], notes: [] })}`;
+      return { choices: [{ message: { role: 'assistant', content: text } }] };
+    }
+    return { response: '<think>hmm</think>미나는 오후 5시까지 서명을 원합니다.' };
+  },
+};
+const withWorkers = start({ ...base, AI: fakeAI });
+
+test('Cloudflare Workers AI is used when the binding is there, without any key', async () => {
+  assert.equal(aiConfig({ AI: fakeAI }).kind, 'workers');
+  assert.equal(aiConfig({ AI: fakeAI, GITHUB_MODELS_TOKEN: 'ghp-test' }).kind, 'github');
+  assert.equal(aiConfig({ AI: fakeAI, WORKERS_AI: 'off' }).kind, 'none');
+  const me = await (await realFetch(`${withWorkers}/api/me`)).json();
+  assert.equal(me.ai_service, 'Cloudflare Workers AI');
+  const jar = await connected(withWorkers);
+  workersMode = 'ok';
+  workersCalls.length = 0;
+  const { brief, by } = await (await post(withWorkers, '/api/brief', { tz: 'Asia/Seoul', lang: 'ko' }, jar)).json();
+  assert.equal(brief.headline, '미나의 계약서에 서명하세요');
+  assert.equal(by, 'Cloudflare Workers AI');
+  assert.equal(brief.priorities[0].level, 'high');
+  assert.equal(workersCalls[0].model, '@cf/google/gemma-4-26b-a4b-it');
+  assert.ok(workersCalls[0].input.max_completion_tokens > 0);
+  assert.match(workersCalls[0].input.messages[1].content, /Write every text value in Korean/);
+  const { answer } = await (await post(withWorkers, '/api/ask', { tz: 'UTC', lang: 'ko', question: '미나가 뭐 보냈어?' }, jar)).json();
+  assert.equal(answer, '미나는 오후 5시까지 서명을 원합니다.');
+});
+
+test('when the free Workers AI allowance runs out, the built-in assistant answers', async () => {
+  const jar = await connected(withWorkers);
+  workersMode = 'quota';
+  const r = await post(withWorkers, '/api/brief', { tz: 'UTC' }, jar);
+  workersMode = 'ok';
+  assert.equal(r.status, 200);
+  const j = await r.json();
+  assert.equal(j.brief.headline, 'Reply to Mina Park');
+  assert.equal(j.by, '');
+});
+
+test('the privacy page names Cloudflare Workers AI when it is in use', async () => {
+  const html = await (await realFetch(`${withWorkers}/privacy`)).text();
+  assert.match(html, /Cloudflare Workers AI/);
+  assert.match(html, /not used to train AI models/);
+});

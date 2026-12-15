@@ -2,7 +2,7 @@
 // Cloudflare serves the files in public/ directly. Sign-in, the API and the
 // Privacy and Terms pages run through the same Express app as `npm start`.
 // The two main pages ("/" and "/app") pass through here so the visitor's
-// country can be handed to the page, which picks Korean or English from it.
+// country can be handed to the page, which picks the language from it.
 import { handleAsNodeRequest } from 'cloudflare:node';
 import { createApp } from './server.js';
 import privacy from './public/privacy.html';
@@ -27,7 +27,8 @@ function portFor(origin, env) {
   let port = ports.get(origin);
   if (!port) {
     const vars = Object.fromEntries(Object.entries(env).filter(([, v]) => typeof v === 'string'));
-    const app = createApp({ ...vars, BASE_URL: vars.BASE_URL || origin }, {
+    // The AI binding (Cloudflare Workers AI) is passed on as well, so the app can use it without a key.
+    const app = createApp({ ...vars, AI: env.AI, BASE_URL: vars.BASE_URL || origin }, {
       pages: { 'privacy.html': privacy, 'terms.html': terms },
       staticFiles: false,
     });

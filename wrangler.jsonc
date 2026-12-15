@@ -1,5 +1,5 @@
 // Cloudflare Workers settings for Spark & Co (free plan).
-// Secrets are not kept here: add NYLAS_API_KEY (and optionally GITHUB_MODELS_TOKEN)
+// Secrets are not kept here: add NYLAS_API_KEY (and optionally GITHUB_MODELS_TOKEN, which is used instead of Workers AI)
 // in the Cloudflare dashboard under Settings → Variables and Secrets.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
@@ -18,5 +18,7 @@
     "NYLAS_CLIENT_ID": "7ff95316-35ff-4330-8aaa-3bbace4b520b",
     "NYLAS_API_URI": "https://api.us.nylas.com"
   },
+  // Cloudflare Workers AI: Spark's free AI (daily allowance, no key). Set WORKERS_AI to "off" to stop using it.
+  "ai": { "binding": "AI" },
   "observability": { "enabled": true }
 }

@@ -21,7 +21,11 @@ Spark is a personal assistant on its own website. People sign in with **Microsof
 
 ## Step 1: AI (optional)
 
-Without any AI key, Spark's **built-in assistant** sorts mail and calendar into the summary and answers simple questions by searching them. It also takes over whenever the AI service is busy or down. For summaries and answers written by AI, use one of these:
+On Cloudflare, Spark uses **Cloudflare Workers AI** with no setup: `wrangler.jsonc` connects it (`"ai": { "binding": "AI" }`) and it needs no key. The free plan includes 10,000 "neurons" a day, which is roughly a hundred summaries with the default model, `@cf/google/gemma-4-26b-a4b-it` (change it with a `WORKERS_AI_MODEL` variable). The text runs in the same Cloudflare account that hosts the site; Cloudflare states it is not used for training and not kept after the answer. To turn it off, add a variable `WORKERS_AI` = `off`.
+
+Spark's **built-in assistant** takes over whenever the AI is busy, out of its daily allowance or down, and it is what runs without any AI (for example with `npm start` on your own computer). It sorts mail and calendar into the summary and answers simple questions by searching them. The app's About panel shows which one wrote the latest answer.
+
+To use a Microsoft-run AI instead of Workers AI, add one of these (used first, in this order: Azure OpenAI, then GitHub Models):
 
 **Free: GitHub Models** (run by GitHub, a Microsoft company)
 1. Open https://github.com/settings/personal-access-tokens/new.
@@ -111,7 +115,9 @@ The site runs on **Cloudflare Workers** (`worker.js` and `wrangler.jsonc`). Clou
 | Name | Value |
 |---|---|
 | `NYLAS_API_KEY` | From Step 2 (Nylas). This is all sign-in needs |
-| `GITHUB_MODELS_TOKEN` | Optional, free AI, from Step 1 |
+| `GITHUB_MODELS_TOKEN` | Optional, free AI run by GitHub (Microsoft), used instead of Workers AI, from Step 1 |
+| `WORKERS_AI` | Optional: `off` stops using Cloudflare Workers AI |
+| `WORKERS_AI_MODEL` | Optional: another Workers AI model |
 | `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT` | Optional, from Step 1 |
 | `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Only without Nylas: from Steps 2b and 3 |
 
