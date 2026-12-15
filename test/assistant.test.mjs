@@ -152,6 +152,7 @@ const fakeAI = {
   async run(model, input) {
     workersCalls.push({ model, input });
     if (workersMode === 'quota') throw new Error('4006: you have used up your daily free allocation of 10,000 neurons');
+    if (workersMode === 'empty') return { choices: [{ finish_reason: 'length', message: { role: 'assistant', content: '', reasoning_content: 'thinking…' } }] };
     const isBrief = /Reply with ONLY one JSON object/.test(input.messages[0].content);
     if (isBrief) {
       const text = `<think>Let me look at the mail.</think>Here you go:\n${JSON.stringify({ headline: '미나의 계약서에 서명하세요', spoken: '오늘 미나가 기다립니다.', stats: { mail: 2, meetings: 1, chat: 0 }, priorities: [{ title: '계약서 서명', why: '오후 5시까지', when: '17:00', level: 'high' }], schedule: [], mail: [], chat: [], notes: [] })}`;
@@ -177,6 +178,7 @@ test('Cloudflare Workers AI is used when the binding is there, without any key',
   assert.equal(brief.priorities[0].level, 'high');
   assert.equal(workersCalls[0].model, '@cf/google/gemma-4-26b-a4b-it');
   assert.ok(workersCalls[0].input.max_completion_tokens > 0);
+  assert.deepEqual(workersCalls[0].input.chat_template_kwargs, { enable_thinking: false });
   assert.match(workersCalls[0].input.messages[1].content, /Write every text value in Korean/);
   const { answer } = await (await post(withWorkers, '/api/ask', { tz: 'UTC', lang: 'ko', question: '미나가 뭐 보냈어?' }, jar)).json();
   assert.equal(answer, '미나는 오후 5시까지 서명을 원합니다.');
@@ -191,6 +193,15 @@ test('when the free Workers AI allowance runs out, the built-in assistant answer
   const j = await r.json();
   assert.equal(j.brief.headline, 'Reply to Mina Park');
   assert.equal(j.by, '');
+});
+
+test('an empty AI answer (all thinking, no text) falls back to the built-in assistant', async () => {
+  const jar = await connected(withWorkers);
+  workersMode = 'empty';
+  const j = await (await post(withWorkers, '/api/brief', { tz: 'UTC' }, jar)).json();
+  workersMode = 'ok';
+  assert.equal(j.by, '');
+  assert.equal(j.brief.headline, 'Reply to Mina Park');
 });
 
 test('the privacy page names Cloudflare Workers AI when it is in use', async () => {

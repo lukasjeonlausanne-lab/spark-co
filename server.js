@@ -15,7 +15,7 @@ import { providers, authorizeUrl, exchangeCode, refreshToken, idClaims, revoke }
 import { readMicrosoft } from './lib/microsoft.js';
 import { readGoogle } from './lib/google.js';
 import { nylasConfig, nylasAuthUrl, nylasExchange, nylasDelete, readNylas } from './lib/nylas.js';
-import { aiConfig, writeSummary, answerQuestion, lastRaw } from './lib/ai.js';
+import { aiConfig, writeSummary, answerQuestion } from './lib/ai.js';
 import { localSummary, localAnswer } from './lib/local.js';
 import { validTz, dayRange } from './lib/time.js';
 import { pickLang } from './lib/langs.js';
@@ -347,36 +347,6 @@ export function createApp(env = process.env, opts = {}) {
   app.get('/terms', page('terms.html'));
   app.get('/healthz', (req, res) => res.json({ ok: true }));
 
-  // Temporary self-test of the AI on made-up sample data (no user data), at most a few times an hour.
-  let selfTests = [];
-  app.get('/api/ai-selftest', async (req, res) => {
-    res.set('Cache-Control', 'no-store');
-    selfTests = selfTests.filter((t) => Date.now() - t < 3600e3);
-    if (selfTests.length >= 6) return res.status(429).json({ error: 'later' });
-    selfTests.push(Date.now());
-    if (!AI.enabled) return res.json({ ai: false });
-    const now = Math.floor(Date.now() / 1000);
-    const sample = {
-      mail: [
-        { from: 'Mina Park', subject: 'Supplier contract', preview: 'Please sign the supplier contract by 5 PM today.', unread: true, starred: true, received: '09:10' },
-        { from: 'Daniel Choi', subject: 'Lunch?', preview: 'Are you free on Thursday for lunch?', unread: true, received: '08:40' },
-        { from: 'News', subject: 'Weekly digest', preview: 'Top stories this week', unread: true, received: '07:00' },
-      ],
-      events: [{ day: 'Today', start: '10:30', end: '11:30', title: 'Budget review', where: 'Room 4B', organizer: 'Mina Park' }],
-      chats: [], notes: [],
-    };
-    const cfg = { ...AI, extra: req.query.mode === 'nothink' ? { chat_template_kwargs: { enable_thinking: false } } : req.query.mode === 'json' ? { response_format: { type: 'json_object' } } : undefined };
-    if (req.query.model) cfg.model = String(req.query.model).slice(0, 80);
-    if (req.query.max) cfg.maxTokensOverride = Number(req.query.max);
-    const t0 = Date.now();
-    try {
-      const brief = await writeSummary(cfg, sample, { tz: 'Asia/Seoul', lang: String(req.query.lang || 'ko'), name: 'Jeon', signal: AbortSignal.timeout(60000) });
-      res.json({ ok: true, ms: Date.now() - t0, model: cfg.model, mode: req.query.mode || '', raw: lastRaw.shape, brief });
-    } catch (e) {
-      res.json({ ok: false, ms: Date.now() - t0, model: cfg.model, mode: req.query.mode || '', code: e.code, message: String(e.message).slice(0, 300), raw: lastRaw.shape });
-    }
-    void now;
-  });
   if (opts.staticFiles !== false) {
     app.use(express.static(path.join(DIR, 'public'), {
       index: 'index.html',
