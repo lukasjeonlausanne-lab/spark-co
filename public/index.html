@@ -76,11 +76,11 @@ html:not(.js) .hair{transform:none}
 /* the brief card (illustration) */
 .card{position:relative;border:1px solid var(--hair);border-radius:28px;background:linear-gradient(180deg,rgba(24,24,24,.9),rgba(12,12,12,.9));padding:clamp(22px,2.4vw,32px);box-shadow:0 40px 120px -30px rgba(16,68,252,.35)}
 .card .top{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}
-.spark{position:relative;width:56px;height:56px;border-radius:50%;display:grid;place-items:center}
-.spark i{position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle at 40% 35%,#8aa3ff,var(--blue) 55%,#0a2bb0);box-shadow:0 0 40px 6px rgba(16,68,252,.55)}
-.spark b{position:absolute;inset:-10px;border-radius:50%;border:1px solid rgba(111,140,255,.5);animation:ring 2.6s var(--ease) infinite}
-.spark b:nth-child(2){animation-delay:1.3s}
-@keyframes ring{from{transform:scale(.8);opacity:1}to{transform:scale(1.6);opacity:0}}
+.spark{position:relative;display:grid;place-items:center;padding:6px 0}
+.spark::before{content:"";position:absolute;left:50%;top:50%;width:130%;height:170%;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(closest-side,rgba(16,68,252,.3),transparent);filter:blur(8px);animation:halo 3.2s ease-in-out infinite;pointer-events:none}
+.spark img{position:relative;display:block;height:46px;width:auto;animation:glow 3.2s ease-in-out infinite}
+@keyframes glow{0%,100%{filter:drop-shadow(0 0 3px rgba(255,255,255,.18)) drop-shadow(0 0 14px rgba(16,68,252,.45))}50%{filter:drop-shadow(0 0 5px rgba(255,255,255,.3)) drop-shadow(0 0 26px rgba(16,68,252,.75))}}
+@keyframes halo{0%,100%{opacity:.55;transform:translate(-50%,-50%) scale(.92)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}}
 .card h3{font-size:clamp(30px,3vw,42px);line-height:1.02}
 .card .say{margin-top:10px;color:var(--dim);font-weight:300}
 .card ol{list-style:none;margin:22px 0 0;padding:0;display:grid}
@@ -183,7 +183,7 @@ footer img{height:26px;width:auto;display:block}
 
       <figure class="card rv" style="--d:.4s;margin:0" aria-label="Example of a Spark summary">
         <div class="top">
-          <span class="spark" aria-hidden="true"><i></i><b></b><b></b></span>
+          <span class="spark" aria-hidden="true"><img src="/logo-dark.webp" alt="" width="98" height="46"></span>
           <span class="wave" aria-hidden="true"><i style="--k:0"></i><i style="--k:1"></i><i style="--k:2"></i><i style="--k:3"></i><i style="--k:4"></i><i style="--k:5"></i><i style="--k:6"></i></span>
         </div>
         <h3>Good morning.</h3>
