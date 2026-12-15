@@ -15,7 +15,7 @@ import { providers, authorizeUrl, exchangeCode, refreshToken, idClaims, revoke }
 import { readMicrosoft } from './lib/microsoft.js';
 import { readGoogle } from './lib/google.js';
 import { nylasConfig, nylasAuthUrl, nylasExchange, nylasDelete, readNylas } from './lib/nylas.js';
-import { aiConfig, writeSummary, answerQuestion } from './lib/ai.js';
+import { aiConfig, writeSummary, answerQuestion, aiHealth } from './lib/ai.js';
 import { localSummary, localAnswer } from './lib/local.js';
 import { validTz, dayRange } from './lib/time.js';
 import { pickLang } from './lib/langs.js';
@@ -347,7 +347,15 @@ export function createApp(env = process.env, opts = {}) {
   app.get('/terms', page('terms.html'));
   app.get('/it', page('it.html'));
   app.get('/it.html', (req, res) => res.redirect(301, '/it'));
-  app.get('/healthz', (req, res) => res.json({ ok: true }));
+  // /healthz is a quick check. /healthz?deep=1 also asks the AI one tiny question (for the
+  // scheduled check on GitHub), remembered for 10 minutes so it can't be used to run up usage.
+  let deep = { at: 0, result: null };
+  app.get('/healthz', async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    if (req.query.deep !== '1') return res.json({ ok: true });
+    if (!deep.result || Date.now() - deep.at > 10 * 60 * 1000) deep = { at: Date.now(), result: await aiHealth(AI) };
+    res.status(deep.result.ok ? 200 : 503).json({ ok: deep.result.ok, signIn: NYL.enabled || Object.values(PROV).some((p) => p.enabled), ai: deep.result, checked: new Date(deep.at).toISOString() });
+  });
 
   if (opts.staticFiles !== false) {
     app.use(express.static(path.join(DIR, 'public'), {

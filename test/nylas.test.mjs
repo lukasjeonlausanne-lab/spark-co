@@ -18,6 +18,7 @@ test.after(() => server.close());
 
 const realFetch = globalThis.fetch;
 const calls = [];
+const nylasUrls = [];
 const json = (obj, status = 200) => new Response(JSON.stringify(obj), { status, headers: { 'content-type': 'application/json' } });
 const fakeJwt = (claims) => `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.y`;
 let grantMode = 'ok';
@@ -38,6 +39,8 @@ globalThis.fetch = async (url, init = {}) => {
   if (u.startsWith('https://api.us.nylas.com/v3/grants/')) {
     assert.equal(init.headers.authorization, 'Bearer nyk-key');
     if (grantMode === 'gone') return json({ error: { type: 'grant.not_found', message: 'gone' } }, 404);
+    nylasUrls.push(u);
+    if (grantMode === 'noselect' && u.includes('select=')) return json({ error: { type: 'invalid_request', message: 'unknown field' } }, 400);
     if (init.method === 'DELETE') return json({ request_id: 'r' });
     const now = Math.floor(Date.now() / 1000);
     if (u.includes('/messages?')) {
@@ -142,6 +145,25 @@ test('connected accounts show their email and the summary reads mail and calenda
   assert.doesNotMatch(lastPrompt, /50% off/);
   assert.doesNotMatch(lastPrompt, /My own reply/);
   assert.doesNotMatch(lastPrompt, /Cancelled thing/);
+});
+
+test('Spark asks Nylas only for the fields it uses, and falls back if Nylas refuses', async () => {
+  const jar = {};
+  await signIn('google', jar);
+  nylasUrls.length = 0;
+  await (await post('/api/brief', { tz: 'UTC' }, jar)).json();
+  const mail = nylasUrls.find((u) => u.includes('/messages?'));
+  const events = nylasUrls.find((u) => u.includes('/events?'));
+  assert.match(mail, /select=id,subject,from,date,snippet,unread,starred,folders/);
+  assert.match(events, /select=id,title,when,location,organizer,status,conferencing/);
+  grantMode = 'noselect';
+  nylasUrls.length = 0;
+  const r = await post('/api/brief', { tz: 'UTC' }, jar);
+  grantMode = 'ok';
+  const j = await r.json();
+  assert.match(lastPrompt, /Supplier contract/);
+  assert.ok(nylasUrls.some((u) => u.includes('/messages?') && !u.includes('select=')));
+  assert.ok(!(j.brief.notes || []).some((n) => /could not be read/.test(n)));
 });
 
 test('a deleted grant signs that account out instead of failing', async () => {

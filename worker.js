@@ -4,6 +4,7 @@
 // The two main pages ("/" and "/app") pass through here so the visitor's
 // country can be handed to the page, which picks the language from it.
 import { handleAsNodeRequest } from 'cloudflare:node';
+import { env as startEnv } from 'cloudflare:workers';
 import { createApp } from './server.js';
 import privacy from './public/privacy.html';
 import terms from './public/terms.html';
@@ -38,6 +39,14 @@ function portFor(origin, env) {
     ports.set(origin, port);
   }
   return port;
+}
+
+// Build the app for the main address while the Worker starts up, so the first visitor after a
+// quiet spell doesn't spend part of their request's CPU allowance on it.
+try {
+  if (startEnv?.SITE_URL) portFor(new URL(startEnv.SITE_URL).origin, startEnv);
+} catch (e) {
+  console.error('[startup]', e.message);
 }
 
 export default {

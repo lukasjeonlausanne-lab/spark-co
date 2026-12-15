@@ -4,3 +4,4 @@ node_modules/
 .azure-site
 .dev.vars
 .wrangler/
+.wrangler-local.jsonc

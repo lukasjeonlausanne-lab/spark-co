@@ -15,6 +15,8 @@
   },
   "vars": {
     "COMPANY_NAME": "Spark & Co",
+    // The main address; the app for it is built at startup. Sign-in still works on any address.
+    "SITE_URL": "https://spark.sparkandco.workers.dev",
     "NYLAS_CLIENT_ID": "7ff95316-35ff-4330-8aaa-3bbace4b520b",
     "NYLAS_API_URI": "https://api.us.nylas.com"
   },

@@ -152,6 +152,8 @@ const fakeAI = {
   async run(model, input) {
     workersCalls.push({ model, input });
     if (workersMode === 'quota') throw new Error('4006: you have used up your daily free allocation of 10,000 neurons');
+    if (workersMode === 'retired' && model === '@cf/google/gemma-4-26b-a4b-it') throw new Error('5007: No such model @cf/google/gemma-4-26b-a4b-it');
+    if (input.messages[0].content === 'Reply with the single word OK.') return workersMode === 'down' ? { choices: [{ message: { content: '' } }] } : { response: 'OK' };
     if (workersMode === 'empty') return { choices: [{ finish_reason: 'length', message: { role: 'assistant', content: '', reasoning_content: 'thinking…' } }] };
     const isBrief = /Reply with ONLY one JSON object/.test(input.messages[0].content);
     if (isBrief) {
@@ -208,4 +210,41 @@ test('the privacy page names Cloudflare Workers AI when it is in use', async () 
   const html = await (await realFetch(`${withWorkers}/privacy`)).text();
   assert.match(html, /Cloudflare Workers AI/);
   assert.match(html, /not used to train AI models/);
+});
+
+test('if Cloudflare retires the main model, the backup model writes the summary', async () => {
+  const jar = await connected(withWorkers);
+  workersMode = 'retired';
+  workersCalls.length = 0;
+  const j = await (await post(withWorkers, '/api/brief', { tz: 'UTC', lang: 'ko' }, jar)).json();
+  workersMode = 'ok';
+  assert.equal(j.by, 'Cloudflare Workers AI');
+  assert.deepEqual(workersCalls.map((c) => c.model), ['@cf/google/gemma-4-26b-a4b-it', '@cf/meta/llama-3.3-70b-instruct-fp8-fast']);
+  assert.ok(workersCalls[1].input.max_tokens > 0 && !('chat_template_kwargs' in workersCalls[1].input));
+});
+
+test('the backup model is not tried when the daily allowance is used up', async () => {
+  const jar = await connected(withWorkers);
+  workersMode = 'quota';
+  workersCalls.length = 0;
+  await (await post(withWorkers, '/api/brief', { tz: 'UTC' }, jar)).json();
+  workersMode = 'ok';
+  assert.equal(workersCalls.length, 1);
+});
+
+test('the deep health check asks the AI and reports a failure as 503', async () => {
+  const ok = await realFetch(`${withWorkers}/healthz?deep=1`);
+  assert.equal(ok.status, 200);
+  const j = await ok.json();
+  assert.equal(j.ok, true);
+  assert.equal(j.ai.service, 'Cloudflare Workers AI');
+  assert.equal(j.ai.main.ok, true);
+  assert.equal(j.ai.backup.ok, true);
+  const quick = await (await realFetch(`${withWorkers}/healthz`)).json();
+  assert.deepEqual(quick, { ok: true });
+  workersMode = 'down';
+  const fresh = start({ ...base, AI: fakeAI });
+  const bad = await realFetch(`${fresh}/healthz?deep=1`);
+  workersMode = 'ok';
+  assert.equal(bad.status, 503);
 });
