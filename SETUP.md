@@ -146,7 +146,9 @@ Any other Node.js host works too: run `npm ci --omit=dev` and `npm start`, and s
 - Strict security headers (CSP), and rate limits on the AI endpoints.
 - Email text is treated as data. The AI has no tools, so it cannot act on instructions hidden in an email.
 
-**Language:** the site is in English and Korean. On Cloudflare, `worker.js` passes the visitor's country to the page (cookie `spark_country`), and `public/i18n.js` shows Korean to visitors in South Korea and English everywhere else. Without a country (for example on another host) it follows the browser language. People can switch with the language button on the landing page or in Spark's Settings, and the choice is remembered. Spark's spoken and written summaries follow the same setting. The Privacy and Terms pages stay in English.
+**Language:** the site speaks 32 languages: English, Korean, Japanese, Simplified and Traditional Chinese, Spanish, French, German, Portuguese, Italian, Dutch, Russian, Arabic, Hindi, Bengali, Indonesian, Malay, Vietnamese, Thai, Turkish, Polish, Ukrainian, Swedish, Norwegian, Danish, Finnish, Greek, Czech, Hungarian, Romanian, Hebrew and Persian. On Cloudflare, `worker.js` passes the visitor's country to the page (cookie `spark_country`), and `public/i18n.js` picks that country's language. Where a country has several (Switzerland, Canada, India…), the browser's language decides if it is one of them. Without a country (for example on another host) it follows the browser language, and anything else falls back to English. Arabic, Hebrew and Persian are shown right to left, and each script gets its own Noto font. People can switch with the language menu on the landing page or in Spark's Settings, and the choice is remembered. Spark's spoken and written summaries follow the same setting. The Privacy and Terms pages stay in English.
+
+The translations are machine-made. Before launching in a country, have a native speaker read that language's file in `public/lang/` (one file per language, same keys as the others). After editing a file, run `npm run strings` so the server's own phrases (the `s_` keys) are copied into `lib/strings.js`, then `npm test`, which checks that every file has every key and the same `{placeholders}`.
 
 **Voice:** reading aloud and speaking questions use the browser's built-in speech features. Voice input works in Chrome, Edge and Safari; the mic button is hidden where it isn't supported.
 
@@ -161,7 +163,10 @@ lib/google.js        reads Gmail and Google Calendar
 lib/ai.js            AI summary and answers (Azure OpenAI or GitHub Models)
 lib/local.js         built-in assistant, used when no AI is set or it fails
 lib/crypto.js        cookie encryption
-public/i18n.js       English and Korean text, and language detection
+public/i18n.js       English text, language detection, fonts and right-to-left
+public/lang/         the other 31 languages, one JSON file each
+lib/langs.js         the language list the server accepts
+lib/strings.js       server phrases copied from public/lang (npm run strings)
 worker.js            Cloudflare Workers entry point
 wrangler.jsonc       Cloudflare settings
 public/              the website (index.html landing page, app.html and app.js assistant, privacy.html, terms.html, logo)

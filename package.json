@@ -11,7 +11,8 @@
     "start": "node server.js",
     "test": "node --test",
     "cf:dev": "wrangler dev",
-    "cf:deploy": "wrangler deploy"
+    "cf:deploy": "wrangler deploy",
+    "strings": "node scripts/build-strings.mjs"
   },
   "dependencies": {
     "dotenv": "^16.4.7",

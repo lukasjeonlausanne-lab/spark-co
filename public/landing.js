@@ -1,6 +1,7 @@
 // Spark & Co landing page: reveal animations, smooth scrolling, nav background.
-(() => {
+(window.SparkI18n ? window.SparkI18n.ready : Promise.resolve()).then(() => {
   document.documentElement.classList.add('js');
+  const I18N = window.SparkI18n || { pieces: (x) => String(x).split(/(\s+)/) };
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 
   // Split headings into words so each word can rise into view.
@@ -10,9 +11,9 @@
       for (const child of [...node.childNodes]) {
         if (child.nodeType === 3) {
           const frag = document.createDocumentFragment();
-          for (const part of child.textContent.split(/(\s+)/)) {
+          for (const part of I18N.pieces(child.textContent)) {
             if (!part) continue;
-            if (/^\s+$/.test(part)) { frag.append(' '); continue; }
+            if (/^\s+$/.test(part)) { if (I18N.spaced !== false) frag.append(' '); continue; }
             const w = document.createElement('span');
             w.className = 'w';
             const s = document.createElement('span');
@@ -70,4 +71,4 @@
 
   const yr = document.getElementById('yr');
   if (yr) yr.textContent = `© ${new Date().getFullYear()} Spark & Co`;
-})();
+});

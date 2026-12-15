@@ -1,18 +1,17 @@
 /* Spark & Co front end. Talks only to this site's own server. */
-(() => {
+(window.SparkI18n ? window.SparkI18n.ready : Promise.resolve()).then(() => {
 'use strict';
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (s) => document.querySelector(s);
-const I18N = window.SparkI18n || { lang: 'en', t: (x) => x, locale: 'en-US', setLang: () => {} };
-const T = I18N.t;
-const KO = I18N.lang === 'ko';
+const I18N = window.SparkI18n || { lang: 'en', t: (x) => x, tp: (id) => id, locale: 'en-US', setLang: () => {}, pieces: (x) => String(x).split(/(\s+)/), spaced: true };
+const T = I18N.t, TP = I18N.tp;
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = {
   get(k, d) { try { const v = localStorage.getItem('spark.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('spark.' + k, JSON.stringify(v)); } catch { /* storage unavailable */ } },
 };
 const prefs = {
-  name: store.get('name', ''), lang: store.get('lang', I18N.lang), voice: store.get('voice', ''),
+  name: store.get('name', ''), lang: I18N.lang, voice: store.get('voice', ''),
   rate: Number(store.get('rate', 1)) || 1, auto: store.get('auto', true), autoBrief: store.get('autoBrief', true),
 };
 const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } })();
@@ -73,7 +72,7 @@ function split(el) {
   let i = 0, html = '';
   for (const n of [...el.childNodes]) {
     const isEm = n.nodeType === 1;
-    for (const part of (n.textContent || '').split(/(\s+)/)) {
+    for (const part of I18N.pieces(n.textContent || '')) {
       if (!part) continue;
       if (/^\s+$/.test(part)) { html += ' '; continue; }
       const w = esc(part);
@@ -108,7 +107,7 @@ dateLine(); setInterval(dateLine, 60000);
 const linked = () => SOURCES.filter((s) => S[s.id].state === 'linked');
 const active = () => linked().filter((s) => S[s.id].include);
 const greetWord = () => { const h = new Date().getHours(); return h < 5 || h >= 18 ? 'evening.' : h < 12 ? 'morning.' : 'afternoon.'; };
-const GREET_KO = { 'morning.': '좋은 아침입니다.', 'afternoon.': '좋은 오후입니다.', 'evening.': '좋은 저녁입니다.' };
+const GREET_ID = { 'morning.': 'g_m', 'afternoon.': 'g_a', 'evening.': 'g_e' };
 const idleLine = () => T(linked().length ? 'Press the spark. Your assistant will read your day.' : 'Connect your accounts below, then press the spark.');
 
 /* ---------- accounts ---------- */
@@ -157,7 +156,7 @@ async function loadMe() {
     const j = await api('/api/me');
     aiReady = j.ai !== false;
     const by = $('#aiBy');
-    if (by) by.textContent = j.ai_service ? (KO ? `AI: ${j.ai_service}` : `AI by ${j.ai_service}`) : T('Built-in assistant');
+    if (by) by.textContent = j.ai_service ? TP('p_ai_by', { name: j.ai_service }) : T('Built-in assistant');
     applyAccounts(j.accounts);
     maybeAuto();
   } catch {
@@ -190,8 +189,9 @@ async function disconnect(id) {
 /* ---------- render ---------- */
 function setHeadline(text) {
   const h = $('#headline');
-  const words = String(text || T('You’re all set.')).trim().split(/\s+/);
-  h.innerHTML = words.map((w, i) => { const x = esc(w); return `<span class="w"><span style="--i:${i}">${i === words.length - 1 && words.length > 1 ? `<em>${x}</em>` : x}</span></span>`; }).join(' ');
+  const words = I18N.pieces(String(text || T('You’re all set.')).trim()).filter((w) => w && !/^\s+$/.test(w));
+  const lastEm = I18N.spaced && words.length > 1;
+  h.innerHTML = words.map((w, i) => { const x = esc(w); return `<span class="w"><span style="--i:${i}">${lastEm && i === words.length - 1 ? `<em>${x}</em>` : x}</span></span>`; }).join(I18N.spaced ? ' ' : '');
   h.classList.add('mask'); h.classList.remove('in'); void h.offsetWidth;
   if (!document.getElementById('pre')) requestAnimationFrame(() => h.classList.add('in'));
 }
@@ -200,8 +200,7 @@ function render(b) {
   const none = (t) => `<li><b class="empty"><em>${esc(t)}</em></b></li>`;
   if (!b) {
     const g = greetWord();
-    if (KO) setHeadline(prefs.name ? `${prefs.name}님, ${GREET_KO[g]}` : GREET_KO[g]);
-    else setHeadline(prefs.name ? `Good ${g.replace('.', ',')} ${prefs.name}.` : `Good ${g}`);
+    setHeadline(prefs.name ? TP(GREET_ID[g] + '_n', { name: prefs.name }) : TP(GREET_ID[g]));
     $('#spoken').textContent = idleLine();
     $('#spkB').hidden = true;
     for (const id of ['sMail', 'sMeet', 'sChat']) $('#' + id).textContent = '—';
@@ -227,7 +226,7 @@ function render(b) {
   const sch = (b.schedule || []).slice().sort((x, y) => (mins(x.time) ?? -1) - (mins(y.time) ?? -1));
   const endOf = (e) => mins(e.end) ?? (mins(e.time) ?? 0) + 30;
   const nextI = sch.findIndex((e) => mins(e.time) != null && endOf(e) > nm);
-  $('#sch').innerHTML = sch.map((e, i) => `<article class="ev${i === nextI ? ' next' : ''}${mins(e.time) != null && endOf(e) <= nm ? ' past' : ''}"><span class="ml">${esc(e.where || '')}</span><span class="tm">${esc(e.time)}</span><div><span class="ml nx"><i></i>${T('Next')}</span><b>${esc(e.title)}</b>${e.end ? `<span class="ml until">${KO ? `${esc(e.end)}까지` : `Until ${esc(e.end)}`}</span>` : ''}</div></article>`).join('')
+  $('#sch').innerHTML = sch.map((e, i) => `<article class="ev${i === nextI ? ' next' : ''}${mins(e.time) != null && endOf(e) <= nm ? ' past' : ''}"><span class="ml">${esc(e.where || '')}</span><span class="tm">${esc(e.time)}</span><div><span class="ml nx"><i></i>${T('Next')}</span><b>${esc(e.title)}</b>${e.end ? `<span class="ml until">${esc(TP('p_until', { t: e.end }))}</span>` : ''}</div></article>`).join('')
     || `<article class="ev"><span class="ml">${T('Today')}</span><span class="tm"><em>${T('Free.')}</em></span><div><b>${T('No engagements.')}</b></div></article>`;
   const nx = $('#sch .next'), rl = $('#sch');
   if (nx) rl.scrollLeft = Math.max(0, nx.offsetLeft - rl.offsetLeft - (parseFloat(getComputedStyle(rl).paddingLeft) || 0));
@@ -251,7 +250,7 @@ async function runBrief() {
     if (j.accounts) applyAccounts(j.accounts);
     render(j.brief);
     const notes = (j.brief.notes || []).join(' ');
-    setState((KO ? '업데이트 ' : 'Updated ') + new Date().toLocaleTimeString(I18N.locale, { hour: '2-digit', minute: '2-digit' }));
+    setState(TP('p_updated', { t: new Date().toLocaleTimeString(I18N.locale, { hour: '2-digit', minute: '2-digit' }) }));
     if (notes) help(notes);
     if (prefs.auto) speak(j.brief.spoken);
   } catch (e) {
@@ -288,8 +287,8 @@ async function ask(q) {
 
 /* ---------- voice (device speech) ---------- */
 const canSpeak = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in window;
-const langPrefix = () => (prefs.lang === 'ko' ? 'ko' : 'en');
-function voices() { return canSpeak ? speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(langPrefix())) : []; }
+const langPrefixes = () => { const loc = I18N.locale.toLowerCase(); if (loc.startsWith('zh')) return loc === 'zh-tw' ? ['zh-tw', 'zh-hk'] : ['zh-cn', 'zh']; const b = loc.split('-')[0]; return b === 'nb' ? ['nb', 'no'] : [b]; };
+function voices() { const ps = langPrefixes(); return canSpeak ? speechSynthesis.getVoices().filter((v) => { const l = v.lang.toLowerCase().replace('_', '-'); return ps.some((p) => l.startsWith(p)); }) : []; }
 function pickVoice() { const list = voices(); return list.find((v) => v.voiceURI === prefs.voice) || list.find((v) => v.default) || list[0] || null; }
 function setSpeaking(on) { document.body.classList.toggle('speaking', on); $('#spkL').textContent = T(on ? 'Stop' : 'Listen'); }
 function speak(text) {
@@ -297,7 +296,7 @@ function speak(text) {
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(String(text).slice(0, 2000));
   const v = pickVoice();
-  if (v) { u.voice = v; u.lang = v.lang; } else u.lang = prefs.lang === 'ko' ? 'ko-KR' : 'en-US';
+  if (v) { u.voice = v; u.lang = v.lang; } else u.lang = I18N.locale;
   u.rate = prefs.rate;
   u.onstart = () => setSpeaking(true);
   u.onend = u.onerror = () => setSpeaking(false);
@@ -321,7 +320,7 @@ mic.addEventListener('click', () => {
   if (!SR) return;
   if (listening && rec) { rec.stop(); return; }
   rec = new SR();
-  rec.lang = prefs.lang === 'ko' ? 'ko-KR' : 'en-US';
+  rec.lang = I18N.locale;
   rec.interimResults = true;
   base = $('#q').value ? $('#q').value + ' ' : '';
   rec.onresult = (e) => { let t = ''; for (const r of e.results) t += r[0].transcript; $('#q').value = base + t; };
@@ -381,7 +380,7 @@ function setPref(k, v) { prefs[k] = v; store.set(k, v); saved(); }
 function paintSeg(id, attr, val) { for (const b of document.querySelectorAll(`#${id} button`)) b.setAttribute('aria-pressed', String(String(b.dataset[attr]) === String(val))); }
 function paintSettings() {
   $('#nameI').value = prefs.name; $('#autoC').checked = Boolean(prefs.auto); $('#autoB').checked = Boolean(prefs.autoBrief);
-  paintSeg('rateSeg', 'r', prefs.rate); paintSeg('langSeg', 'l', prefs.lang);
+  paintSeg('rateSeg', 'r', prefs.rate);
   $('#gVoice').hidden = !canSpeak;
   fillVoices(); renderAccList();
 }
@@ -399,10 +398,8 @@ $('#nameI').addEventListener('input', () => { clearTimeout(nameT); nameT = setTi
 $('#autoC').addEventListener('change', (e) => setPref('auto', e.target.checked));
 $('#autoB').addEventListener('change', (e) => setPref('autoBrief', e.target.checked));
 $('#voiceSel').addEventListener('change', (e) => { setPref('voice', e.target.value); preview(); });
-const SAMPLE_LINE = { en: 'Good morning. I’m Spark, your personal assistant.', ko: '좋은 아침입니다. 저는 당신의 비서, 스파크예요.' };
-const preview = () => speak(SAMPLE_LINE[prefs.lang] || SAMPLE_LINE.en);
+const preview = () => speak(`${TP('g_m')} Spark — ${T('Your personal assistant')}.`);
 $('#rateSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-r]'); if (!b) return; setPref('rate', Number(b.dataset.r)); paintSeg('rateSeg', 'r', prefs.rate); preview(); });
-$('#langSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-l]'); if (!b) return; setPref('lang', b.dataset.l); paintSeg('langSeg', 'l', prefs.lang); fillVoices(); if (b.dataset.l !== I18N.lang) I18N.setLang(b.dataset.l); });
 $('#testV').addEventListener('click', preview);
 $('#clearC').addEventListener('click', () => { chat = []; $('#thread').innerHTML = ''; saved(); });
 document.addEventListener('keydown', (e) => {
@@ -471,8 +468,8 @@ document.addEventListener('keydown', (e) => {
   const p = new URLSearchParams(location.search);
   const ok = p.get('connected'), bad = p.get('auth_error');
   const name = (id) => SOURCES.find((s) => s.id === id)?.name || 'Account';
-  if (ok) { setState(KO ? `${name(ok)} 연결됨` : `${name(ok)} connected`); store.set('lastAuto', 0); }
-  if (bad) help(KO ? `${name(bad)} 로그인이 완료되지 않았습니다. 다시 시도하거나 IT 담당자에게 Spark 승인을 요청해 주세요.` : `${name(bad)} sign-in didn’t finish. Try again, or ask your IT team to approve Spark.`);
+  if (ok) { setState(TP('p_connected', { name: name(ok) })); store.set('lastAuto', 0); }
+  if (bad) help(TP('p_signin_fail', { name: name(bad) }));
   if (ok || bad) history.replaceState(null, '', location.pathname + location.hash);
   if (framed) help(T('For sign-in, open Spark in its own tab: ') + location.origin);
 })();
@@ -493,4 +490,4 @@ try { seen = sessionStorage.getItem('spark.pre') === '1'; sessionStorage.setItem
 function done() { if (pre && pre.parentNode) pre.remove(); $('#headline').classList.add('in'); }
 if (reduce || seen) done();
 else { setTimeout(() => pre.classList.add('open'), 850); setTimeout(() => $('#headline').classList.add('in'), 1150); setTimeout(done, 2100); }
-})();
+});

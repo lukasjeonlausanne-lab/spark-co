@@ -18,6 +18,7 @@ import { nylasConfig, nylasAuthUrl, nylasExchange, nylasDelete, readNylas } from
 import { aiConfig, writeSummary, answerQuestion } from './lib/ai.js';
 import { localSummary, localAnswer } from './lib/local.js';
 import { validTz, dayRange } from './lib/time.js';
+import { pickLang } from './lib/langs.js';
 import { allow } from './lib/limits.js';
 
 // On Cloudflare Workers there are no project files on disk: the worker passes
@@ -239,7 +240,7 @@ export function createApp(env = process.env, opts = {}) {
     return {
       sources: wanted.filter((id) => accounts[id]?.connected),
       tz: validTz(String(b.tz || 'UTC')),
-      lang: b.lang === 'ko' ? 'ko' : 'en',
+      lang: pickLang(b.lang),
       name: String(b.name || '').slice(0, 40),
     };
   }
