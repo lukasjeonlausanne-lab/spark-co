@@ -5,7 +5,7 @@ Spark is a personal assistant on its own website. People sign in with **Microsof
 - **AI:** works without any AI key, using Spark's built-in assistant. For AI-written summaries, add a free **GitHub Models** token, or **Microsoft Azure OpenAI**.
 - **Read-only:** Spark can't send, change or delete anything.
 - **No database:** nothing is stored on the server. Each person's sign-in is kept in an encrypted cookie in their own browser.
-- **Hosting:** Cloudflare Workers (free plan), deployed automatically from this GitHub project. Live at https://spark-co.soft-sound-df34.workers.dev.
+- **Hosting:** Cloudflare Workers (free plan), deployed automatically from this GitHub project. Live at https://spark.sparkandco.workers.dev.
 
 ---
 
@@ -119,7 +119,7 @@ The site runs on **Cloudflare Workers** (`worker.js` and `wrangler.jsonc`). Clou
 
 Plain settings (`COMPANY_NAME`, `NYLAS_CLIENT_ID`, `NYLAS_API_URI`, and optionally `CONTACT_EMAIL` or `MS_TENANT`) go under `vars` in `wrangler.jsonc`. The cookie key is derived from `NYLAS_API_KEY`, so no `SESSION_SECRET` is needed (you can still add one as a secret).
 
-**Address:** the free address looks like `spark-co.YOUR-SUBDOMAIN.workers.dev`. You can change the middle part under **Workers & Pages → Account details → Subdomain**, or add your own domain under the Worker's **Settings → Domains & Routes**. After either change, add the new callback addresses in Nylas.
+**Address:** the free address looks like `spark.YOUR-SUBDOMAIN.workers.dev` (this one is `spark.sparkandco.workers.dev`). You can change the middle part under **Workers & Pages → Account details → Subdomain**, or add your own domain under the Worker's **Settings → Domains & Routes**. After either change, add the new callback addresses in Nylas.
 
 Any other Node.js host works too: run `npm ci --omit=dev` and `npm start`, and set `BASE_URL` to the site's address.
 
