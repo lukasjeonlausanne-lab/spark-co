@@ -131,7 +131,10 @@ function renderSources() {
     const label = T(st.state === 'checking' ? 'Checking' : st.state === 'unavailable' ? 'Not set up yet' : on ? (st.include ? 'In use' : 'Paused') : 'Connect');
     const cls = ['src', on ? 'on' : '', on && !st.include ? 'off' : '', st.state === 'checking' ? 'busy' : ''].filter(Boolean).join(' ');
     const cursor = T(on ? (st.include ? 'PAUSE' : 'RESUME') : st.state === 'ready' ? 'CONNECT' : '');
-    return `<button class="${cls}" data-c="${s.id}" ${cursor ? `data-cursor="${cursor}"` : ''} aria-label="${esc(s.name)}: ${esc(label)}" ${st.state === 'unavailable' ? 'disabled' : ''}><b>${esc(s.name)}</b><span class="ml st"><i></i>${esc(on && st.email ? st.email : label)}</span></button>`;
+    const card = `<button class="${cls}" data-c="${s.id}" ${cursor ? `data-cursor="${cursor}"` : ''} aria-label="${esc(s.name)}: ${esc(label)}" ${st.state === 'unavailable' ? 'disabled' : ''}><b>${esc(s.name)}</b><span class="ml st"><i></i>${esc(on && st.email ? st.email : label)}</span></button>`;
+    // Connected accounts get their own Disconnect button, which asks for a second tap first.
+    const dc = on ? `<button type="button" class="lnk danger dc" data-dc="${s.id}" aria-label="${esc(s.name)}: ${esc(T('Disconnect'))}">${T('Disconnect')}</button>` : '';
+    return `<div class="srcbox">${card}${dc}</div>`;
   }).join('');
   const off = SOURCES.filter((s) => S[s.id].state === 'unavailable');
   $('#warn').textContent = off.length === SOURCES.length ? T('Sign-in is not set up on this server yet') : '';
@@ -189,7 +192,23 @@ async function disconnect(id) {
   try {
     const j = await api(`/auth/${id}/disconnect`, {});
     applyAccounts(j.accounts);
+    const s = SOURCES.find((x) => x.id === id);
+    help(TP('p_disconnected', { name: s ? s.name : id }));
   } catch { help(T('Could not disconnect. Try again.')); }
+}
+// First tap arms the button ("Tap again to disconnect"); a second tap within 4 seconds disconnects.
+function armDisconnect(btn) {
+  if (btn.dataset.armed) { btn.disabled = true; disconnect(btn.dataset.dc); return; }
+  const before = btn.textContent;
+  btn.dataset.armed = '1';
+  btn.classList.add('armed');
+  btn.textContent = T('Tap again to disconnect');
+  setTimeout(() => {
+    if (!btn.isConnected || btn.disabled) return;
+    delete btn.dataset.armed;
+    btn.classList.remove('armed');
+    btn.textContent = before;
+  }, 4000);
 }
 
 /* ---------- render ---------- */
@@ -339,7 +358,12 @@ mic.addEventListener('click', () => {
 
 /* ---------- events ---------- */
 $('#goB').addEventListener('click', runBrief);
-$('#srcs').addEventListener('click', (e) => { const b = e.target.closest('button[data-c]'); if (b) tapSource(b.dataset.c); });
+$('#srcs').addEventListener('click', (e) => {
+  const d = e.target.closest('button[data-dc]');
+  if (d) { armDisconnect(d); return; }
+  const b = e.target.closest('button[data-c]');
+  if (b) tapSource(b.dataset.c);
+});
 $('#askF').addEventListener('submit', (e) => { e.preventDefault(); ask($('#q').value); });
 const rail = $('#sch');
 const stepRail = (d) => { const c = rail.querySelector('.ev'); const w = c ? c.getBoundingClientRect().width + 18 : 300; rail.scrollBy({ left: d * w, behavior: reduce ? 'auto' : 'smooth' }); };
@@ -400,7 +424,7 @@ $('#closeS').addEventListener('click', closeSheet);
 sheet.addEventListener('click', (e) => {
   if (e.target === sheet) closeSheet();
   const d = e.target.closest('button[data-dc]');
-  if (d) disconnect(d.dataset.dc);
+  if (d) armDisconnect(d);
 });
 $('#nameI').addEventListener('input', () => { clearTimeout(nameT); nameT = setTimeout(() => { setPref('name', $('#nameI').value.trim()); if (!brief) render(null); }, 350); });
 $('#autoC').addEventListener('change', (e) => setPref('auto', e.target.checked));
