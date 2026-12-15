@@ -1,4 +1,6 @@
 /* Spark & Co front end. Talks only to this site's own server. */
+// The browser's offer to install Spark as an app can come before the page is ready, so keep it.
+window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); window.__sparkInstall = e; window.dispatchEvent(new Event('spark-installable')); });
 (window.SparkI18n ? window.SparkI18n.ready : Promise.resolve()).then(() => {
 'use strict';
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -403,6 +405,34 @@ sheet.addEventListener('click', (e) => {
 $('#nameI').addEventListener('input', () => { clearTimeout(nameT); nameT = setTimeout(() => { setPref('name', $('#nameI').value.trim()); if (!brief) render(null); }, 350); });
 $('#autoC').addEventListener('change', (e) => setPref('auto', e.target.checked));
 $('#autoB').addEventListener('change', (e) => setPref('autoBrief', e.target.checked));
+
+/* ---------- install as an app ---------- */
+// Chrome, Edge and Android offer an install button; on iPhone and iPad, Safari's Share menu does it.
+const installed = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const appleTouch = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+function showInstall() {
+  const row = $('#installRow');
+  if (!row || installed) return;
+  if (window.__sparkInstall) {
+    row.hidden = false; $('#installB').hidden = false;
+    $('#installDesc').textContent = T('Opens like an app, from your Home Screen');
+  } else if (appleTouch) {
+    row.hidden = false; $('#installB').hidden = true;
+    $('#installDesc').textContent = T('Tap Share, then Add to Home Screen');
+  }
+}
+window.addEventListener('spark-installable', showInstall);
+window.addEventListener('appinstalled', () => { window.__sparkInstall = null; const row = $('#installRow'); if (row) row.hidden = true; });
+$('#installB').addEventListener('click', async () => {
+  const offer = window.__sparkInstall;
+  if (!offer) return;
+  offer.prompt();
+  try { await offer.userChoice; } catch { /* closed */ }
+  window.__sparkInstall = null;
+  showInstall();
+  if (!window.__sparkInstall && !appleTouch) $('#installRow').hidden = true;
+});
+showInstall();
 $('#voiceSel').addEventListener('change', (e) => { setPref('voice', e.target.value); preview(); });
 const preview = () => speak(`${TP('g_m')} Spark — ${T('Your personal assistant')}.`);
 $('#rateSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-r]'); if (!b) return; setPref('rate', Number(b.dataset.r)); paintSeg('rateSeg', 'r', prefs.rate); preview(); });

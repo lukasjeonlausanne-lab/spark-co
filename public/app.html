@@ -13,6 +13,11 @@
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=3">
 <link rel="icon" type="image/png" sizes="192x192" href="/favicon.png?v=3">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Spark">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
@@ -480,6 +485,7 @@ footer .links a:hover,footer .links button:hover{color:var(--ink)}
       <span class="ml">Assistant</span>
       <div class="it"><span>Language</span><select class="langsel" id="langSel" data-lang-select aria-label="Language"><option>English</option></select></div>
       <label class="it"><span>Start on open<small>Prepares your day when you open Spark</small></span><input class="tg" type="checkbox" id="autoB"></label>
+      <div class="it" id="installRow" hidden><span>Install Spark<small id="installDesc">Opens like an app, from your Home Screen</small></span><button type="button" class="lnk" id="installB">Install</button></div>
       <div class="it"><span>Conversation</span><button type="button" class="lnk" id="clearC">Clear</button></div>
     </section>
 

@@ -104,8 +104,16 @@ test('sign-in goes to Nylas hosted auth with the right provider and callback', a
   assert.equal(loc.searchParams.get('provider'), 'microsoft');
   assert.equal(loc.searchParams.get('redirect_uri'), 'https://spark.example/auth/microsoft/callback');
   assert.equal(loc.searchParams.get('response_type'), 'code');
+  assert.equal(loc.searchParams.get('scope'), 'Mail.Read Calendars.Read User.Read offline_access');
   assert.equal(cb.status, 302);
   assert.match(cb.headers.get('location'), /connected=microsoft/);
+});
+
+test('Google sign-in asks only for read-only mail and calendar', async () => {
+  const { loc } = await signIn('google', {});
+  const scope = loc.searchParams.get('scope').split(' ');
+  assert.deepEqual(scope, ['https://www.googleapis.com/auth/gmail.readonly', 'https://www.googleapis.com/auth/calendar.readonly']);
+  assert.ok(!scope.some((x) => /modify|compose|send|contacts|\/calendar$/.test(x)));
 });
 
 test('a wrong state is refused', async () => {
