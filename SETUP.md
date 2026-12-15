@@ -146,6 +146,8 @@ Any other Node.js host works too: run `npm ci --omit=dev` and `npm start`, and s
 - Strict security headers (CSP), and rate limits on the AI endpoints.
 - Email text is treated as data. The AI has no tools, so it cannot act on instructions hidden in an email.
 
+**Language:** the site is in English and Korean. On Cloudflare, `worker.js` passes the visitor's country to the page (cookie `spark_country`), and `public/i18n.js` shows Korean to visitors in South Korea and English everywhere else. Without a country (for example on another host) it follows the browser language. People can switch with the language button on the landing page or in Spark's Settings, and the choice is remembered. Spark's spoken and written summaries follow the same setting. The Privacy and Terms pages stay in English.
+
 **Voice:** reading aloud and speaking questions use the browser's built-in speech features. Voice input works in Chrome, Edge and Safari; the mic button is hidden where it isn't supported.
 
 ## Files
@@ -159,6 +161,7 @@ lib/google.js        reads Gmail and Google Calendar
 lib/ai.js            AI summary and answers (Azure OpenAI or GitHub Models)
 lib/local.js         built-in assistant, used when no AI is set or it fails
 lib/crypto.js        cookie encryption
+public/i18n.js       English and Korean text, and language detection
 worker.js            Cloudflare Workers entry point
 wrangler.jsonc       Cloudflare settings
 public/              the website (index.html landing page, app.html and app.js assistant, privacy.html, terms.html, logo)

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="i18n-wait">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
@@ -15,9 +15,9 @@
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@300;400;500&family=Noto+Sans+KR:wght@300;400;500&family=Noto+Serif+KR:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0a0a0a;--surf:#141414;--surf2:#101010;--ink:#f4f4f2;--dim:rgba(244,244,242,.58);--faint:rgba(244,244,242,.32);--hair:rgba(244,244,242,.14);--blue:#1044fc;--blue2:#6f8cff;--red:#ff6b6b;--serif:"Cormorant Garamond","Times New Roman",serif;--sans:"Inter",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;--ease:cubic-bezier(.2,.7,.1,1)}
+:root{color-scheme:dark;--bg:#0a0a0a;--surf:#141414;--surf2:#101010;--ink:#f4f4f2;--dim:rgba(244,244,242,.58);--faint:rgba(244,244,242,.32);--hair:rgba(244,244,242,.14);--blue:#1044fc;--blue2:#6f8cff;--red:#ff6b6b;--serif:"Cormorant Garamond","Noto Serif KR","Times New Roman",serif;--sans:"Inter","Noto Sans KR",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;--ease:cubic-bezier(.2,.7,.1,1)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html.lenis,html.lenis body{height:auto}.lenis.lenis-smooth{scroll-behavior:auto!important}.lenis.lenis-smooth [data-lenis-prevent]{overscroll-behavior:contain}.lenis.lenis-stopped{overflow:hidden}
@@ -45,6 +45,18 @@ a{color:inherit;text-decoration:none}
 .btn.solid{background:var(--blue);border-color:var(--blue);color:#fff}
 .btn.solid::before{background:#fff}.btn.solid:hover{color:var(--blue)}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}.mask .w>span,.rv{transform:none!important;opacity:1!important}.hair{transform:none}}
+
+html.i18n-wait body{visibility:hidden;animation:i18nshow 0s 1.5s forwards}
+@keyframes i18nshow{to{visibility:visible}}
+html:lang(ko){word-break:keep-all}
+html:lang(ko) em{font-style:normal}
+html:lang(ko) .ml,html:lang(ko) .btn,html:lang(ko) .langb{letter-spacing:.06em}
+html:lang(ko) h1,html:lang(ko) h2,html:lang(ko) h3{letter-spacing:-.03em;line-height:1.15}
+html:lang(ko) .mask .w{padding-bottom:.2em;margin-bottom:-.2em}
+html:lang(ko) .hero h1{font-size:clamp(40px,6vw,96px)}
+html:lang(ko) .split h2,html:lang(ko) .gh h2,html:lang(ko) .corr h2,html:lang(ko) .card h2{font-size:clamp(36px,4.8vw,72px)}
+html:lang(ko) #about h2{font-size:clamp(56px,10vw,150px)}
+html:lang(ko) #about .lede{line-height:1.35}
 </style>
 </head>
 <body>
@@ -484,6 +496,7 @@ footer .links a:hover,footer .links button:hover{color:var(--ink)}
 </div>
 
 <script src="/vendor/lenis.min.js"></script>
+<script src="/i18n.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

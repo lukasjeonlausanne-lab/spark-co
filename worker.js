@@ -1,10 +1,22 @@
 // Cloudflare Workers entry point for Spark & Co.
 // Cloudflare serves the files in public/ directly. Sign-in, the API and the
-// Privacy and Terms pages run through the same Express app as on Render.
+// Privacy and Terms pages run through the same Express app as `npm start`.
+// The two main pages ("/" and "/app") pass through here so the visitor's
+// country can be handed to the page, which picks Korean or English from it.
 import { handleAsNodeRequest } from 'cloudflare:node';
 import { createApp } from './server.js';
 import privacy from './public/privacy.html';
 import terms from './public/terms.html';
+
+// Same security headers as public/_headers, for the pages served from here.
+const PAGE_HEADERS = {
+  'x-frame-options': 'DENY',
+  'x-content-type-options': 'nosniff',
+  'referrer-policy': 'no-referrer',
+  'strict-transport-security': 'max-age=31536000; includeSubDomains',
+  'content-security-policy': "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; object-src 'none'; form-action 'self'",
+};
+const PAGES = new Set(['/', '/app']);
 
 // One app per site address (for example the workers.dev address and a custom domain),
 // so sign-in always returns to the address the person started on.
@@ -28,7 +40,17 @@ function portFor(origin, env) {
 
 export default {
   async fetch(request, env) {
-    const origin = new URL(request.url).origin;
-    return handleAsNodeRequest(portFor(origin, env), request);
+    const url = new URL(request.url);
+    if (PAGES.has(url.pathname) && env.ASSETS) {
+      const res = await env.ASSETS.fetch(request);
+      const out = new Response(res.body, res);
+      for (const [k, v] of Object.entries(PAGE_HEADERS)) out.headers.set(k, v);
+      const country = String(request.cf?.country || '').replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase();
+      if (country) out.headers.append('set-cookie', `spark_country=${country}; Path=/; Max-Age=86400; SameSite=Lax; Secure`);
+      out.headers.set('cache-control', 'no-cache');
+      out.headers.append('vary', 'Cookie');
+      return out;
+    }
+    return handleAsNodeRequest(portFor(url.origin, env), request);
   },
 };

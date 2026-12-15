@@ -3,13 +3,16 @@
 'use strict';
 const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const $ = (s) => document.querySelector(s);
+const I18N = window.SparkI18n || { lang: 'en', t: (x) => x, locale: 'en-US', setLang: () => {} };
+const T = I18N.t;
+const KO = I18N.lang === 'ko';
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const store = {
   get(k, d) { try { const v = localStorage.getItem('spark.' + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
   set(k, v) { try { localStorage.setItem('spark.' + k, JSON.stringify(v)); } catch { /* storage unavailable */ } },
 };
 const prefs = {
-  name: store.get('name', ''), lang: store.get('lang', 'en'), voice: store.get('voice', ''),
+  name: store.get('name', ''), lang: store.get('lang', I18N.lang), voice: store.get('voice', ''),
   rate: Number(store.get('rate', 1)) || 1, auto: store.get('auto', true), autoBrief: store.get('autoBrief', true),
 };
 const tz = (() => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch { return 'UTC'; } })();
@@ -99,13 +102,14 @@ function countTo(el, n) {
   requestAnimationFrame(step);
 }
 function dateLine() {
-  $('#dateL').textContent = new Date().toLocaleDateString('en-US', { weekday: 'long', day: 'numeric', month: 'long' }) + ' — Your personal assistant';
+  $('#dateL').textContent = new Date().toLocaleDateString(I18N.locale, { weekday: 'long', day: 'numeric', month: 'long' }) + ' — ' + T('Your personal assistant');
 }
 dateLine(); setInterval(dateLine, 60000);
 const linked = () => SOURCES.filter((s) => S[s.id].state === 'linked');
 const active = () => linked().filter((s) => S[s.id].include);
 const greetWord = () => { const h = new Date().getHours(); return h < 5 || h >= 18 ? 'evening.' : h < 12 ? 'morning.' : 'afternoon.'; };
-const idleLine = () => (linked().length ? 'Press the spark. Your assistant will read your day.' : 'Connect your accounts below, then press the spark.');
+const GREET_KO = { 'morning.': '좋은 아침입니다.', 'afternoon.': '좋은 오후입니다.', 'evening.': '좋은 저녁입니다.' };
+const idleLine = () => T(linked().length ? 'Press the spark. Your assistant will read your day.' : 'Connect your accounts below, then press the spark.');
 
 /* ---------- accounts ---------- */
 function applyAccounts(acc) {
@@ -123,13 +127,13 @@ function renderSources() {
   $('#srcs').innerHTML = SOURCES.map((s) => {
     const st = S[s.id];
     const on = st.state === 'linked';
-    const label = st.state === 'checking' ? 'Checking' : st.state === 'unavailable' ? 'Not set up yet' : on ? (st.include ? 'In use' : 'Paused') : 'Connect';
+    const label = T(st.state === 'checking' ? 'Checking' : st.state === 'unavailable' ? 'Not set up yet' : on ? (st.include ? 'In use' : 'Paused') : 'Connect');
     const cls = ['src', on ? 'on' : '', on && !st.include ? 'off' : '', st.state === 'checking' ? 'busy' : ''].filter(Boolean).join(' ');
-    const cursor = on ? (st.include ? 'PAUSE' : 'RESUME') : st.state === 'ready' ? 'CONNECT' : '';
+    const cursor = T(on ? (st.include ? 'PAUSE' : 'RESUME') : st.state === 'ready' ? 'CONNECT' : '');
     return `<button class="${cls}" data-c="${s.id}" ${cursor ? `data-cursor="${cursor}"` : ''} aria-label="${esc(s.name)}: ${esc(label)}" ${st.state === 'unavailable' ? 'disabled' : ''}><b>${esc(s.name)}</b><span class="ml st"><i></i>${esc(on && st.email ? st.email : label)}</span></button>`;
   }).join('');
   const off = SOURCES.filter((s) => S[s.id].state === 'unavailable');
-  $('#warn').textContent = off.length === SOURCES.length ? 'Sign-in is not set up on this server yet' : '';
+  $('#warn').textContent = off.length === SOURCES.length ? T('Sign-in is not set up on this server yet') : '';
   $('#warn').hidden = !$('#warn').textContent;
   $('#pips').innerHTML = SOURCES.map((s) => `<i class="${S[s.id].state === 'linked' ? 'on' : ''}"></i>`).join('');
   if (!brief) $('#spoken').textContent = idleLine();
@@ -141,10 +145,10 @@ function renderAccList() {
   box.innerHTML = SOURCES.map((s) => {
     const st = S[s.id];
     const right = st.state === 'linked'
-      ? `<button type="button" class="lnk danger" data-dc="${s.id}">Disconnect</button>`
-      : st.state === 'unavailable' ? '<span class="ml">Not set up</span>'
-        : `<a class="lnk" href="/auth/${s.id}">Connect <span aria-hidden="true">→</span></a>`;
-    const sub = st.state === 'linked' ? (st.email || st.name || 'Connected') : s.covers;
+      ? `<button type="button" class="lnk danger" data-dc="${s.id}">${T('Disconnect')}</button>`
+      : st.state === 'unavailable' ? `<span class="ml">${T('Not set up')}</span>`
+        : `<a class="lnk" href="/auth/${s.id}">${T('Connect')} <span aria-hidden="true">→</span></a>`;
+    const sub = st.state === 'linked' ? (st.email || st.name || T('Connected')) : T(s.covers);
     return `<div class="it"><span>${esc(s.name)}<small>${esc(sub)}</small></span>${right}</div>`;
   }).join('');
 }
@@ -153,13 +157,13 @@ async function loadMe() {
     const j = await api('/api/me');
     aiReady = j.ai !== false;
     const by = $('#aiBy');
-    if (by) by.textContent = j.ai_service ? `AI by ${j.ai_service}` : 'Built-in assistant';
+    if (by) by.textContent = j.ai_service ? (KO ? `AI: ${j.ai_service}` : `AI by ${j.ai_service}`) : T('Built-in assistant');
     applyAccounts(j.accounts);
     maybeAuto();
   } catch {
     for (const s of SOURCES) S[s.id].state = 'unavailable';
     renderSources();
-    help('Could not reach the Spark server.');
+    help(T('Could not reach the Spark server.'));
   }
 }
 function tapSource(id) {
@@ -180,13 +184,13 @@ async function disconnect(id) {
   try {
     const j = await api(`/auth/${id}/disconnect`, {});
     applyAccounts(j.accounts);
-  } catch { help('Could not disconnect. Try again.'); }
+  } catch { help(T('Could not disconnect. Try again.')); }
 }
 
 /* ---------- render ---------- */
 function setHeadline(text) {
   const h = $('#headline');
-  const words = String(text || 'You’re all set.').trim().split(/\s+/);
+  const words = String(text || T('You’re all set.')).trim().split(/\s+/);
   h.innerHTML = words.map((w, i) => { const x = esc(w); return `<span class="w"><span style="--i:${i}">${i === words.length - 1 && words.length > 1 ? `<em>${x}</em>` : x}</span></span>`; }).join(' ');
   h.classList.add('mask'); h.classList.remove('in'); void h.offsetWidth;
   if (!document.getElementById('pre')) requestAnimationFrame(() => h.classList.add('in'));
@@ -196,13 +200,14 @@ function render(b) {
   const none = (t) => `<li><b class="empty"><em>${esc(t)}</em></b></li>`;
   if (!b) {
     const g = greetWord();
-    setHeadline(prefs.name ? `Good ${g.replace('.', ',')} ${prefs.name}.` : `Good ${g}`);
+    if (KO) setHeadline(prefs.name ? `${prefs.name}님, ${GREET_KO[g]}` : GREET_KO[g]);
+    else setHeadline(prefs.name ? `Good ${g.replace('.', ',')} ${prefs.name}.` : `Good ${g}`);
     $('#spoken').textContent = idleLine();
     $('#spkB').hidden = true;
     for (const id of ['sMail', 'sMeet', 'sChat']) $('#' + id).textContent = '—';
-    $('#pri').innerHTML = '<li><span class="n">—</span><b class="empty"><em>Nothing yet.</em></b><span class="ml"></span><small>Your priorities appear once your assistant has read your day.</small></li>';
-    $('#sch').innerHTML = '<article class="ev"><span class="ml">Today</span><span class="tm"><em>—</em></span><div><b>Your day appears here.</b></div></article>';
-    $('#mailL').innerHTML = none('Nothing yet.'); $('#chat').innerHTML = none('Nothing yet.');
+    $('#pri').innerHTML = `<li><span class="n">—</span><b class="empty"><em>${T('Nothing yet.')}</em></b><span class="ml"></span><small>${T('Your priorities appear once your assistant has read your day.')}</small></li>`;
+    $('#sch').innerHTML = `<article class="ev"><span class="ml">${T('Today')}</span><span class="tm"><em>—</em></span><div><b>${T('Your day appears here.')}</b></div></article>`;
+    $('#mailL').innerHTML = none(T('Nothing yet.')); $('#chat').innerHTML = none(T('Nothing yet.'));
     watch($('main'));
     return;
   }
@@ -216,18 +221,18 @@ function render(b) {
   $('#pri').innerHTML = (b.priorities || []).slice(0, 6).map((p, i) => {
     const l = ['high', 'medium'].includes(p.level) ? p.level : '';
     return `<li class="${l}" style="--d:${i * 0.08}s"><span class="n">${['i', 'ii', 'iii', 'iv', 'v', 'vi'][i]}.</span><b>${esc(p.title)}</b><span class="ml">${esc(p.when || '')}</span>${p.why ? `<small>${esc(p.why)}</small>` : ''}</li>`;
-  }).join('') || '<li><span class="n">—</span><b class="empty"><em>All clear.</em></b></li>';
+  }).join('') || `<li><span class="n">—</span><b class="empty"><em>${T('All clear.')}</em></b></li>`;
   const nm = new Date().getHours() * 60 + new Date().getMinutes();
   const mins = (t) => { const m = /(\d{1,2}):(\d{2})/.exec(String(t || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
   const sch = (b.schedule || []).slice().sort((x, y) => (mins(x.time) ?? -1) - (mins(y.time) ?? -1));
   const endOf = (e) => mins(e.end) ?? (mins(e.time) ?? 0) + 30;
   const nextI = sch.findIndex((e) => mins(e.time) != null && endOf(e) > nm);
-  $('#sch').innerHTML = sch.map((e, i) => `<article class="ev${i === nextI ? ' next' : ''}${mins(e.time) != null && endOf(e) <= nm ? ' past' : ''}"><span class="ml">${esc(e.where || '')}</span><span class="tm">${esc(e.time)}</span><div><span class="ml nx"><i></i>Next</span><b>${esc(e.title)}</b>${e.end ? `<span class="ml until">Until ${esc(e.end)}</span>` : ''}</div></article>`).join('')
-    || '<article class="ev"><span class="ml">Today</span><span class="tm"><em>Free.</em></span><div><b>No engagements.</b></div></article>';
+  $('#sch').innerHTML = sch.map((e, i) => `<article class="ev${i === nextI ? ' next' : ''}${mins(e.time) != null && endOf(e) <= nm ? ' past' : ''}"><span class="ml">${esc(e.where || '')}</span><span class="tm">${esc(e.time)}</span><div><span class="ml nx"><i></i>${T('Next')}</span><b>${esc(e.title)}</b>${e.end ? `<span class="ml until">${KO ? `${esc(e.end)}까지` : `Until ${esc(e.end)}`}</span>` : ''}</div></article>`).join('')
+    || `<article class="ev"><span class="ml">${T('Today')}</span><span class="tm"><em>${T('Free.')}</em></span><div><b>${T('No engagements.')}</b></div></article>`;
   const nx = $('#sch .next'), rl = $('#sch');
   if (nx) rl.scrollLeft = Math.max(0, nx.offsetLeft - rl.offsetLeft - (parseFloat(getComputedStyle(rl).paddingLeft) || 0));
-  $('#mailL').innerHTML = (b.mail || []).map((m, i) => `<li style="--d:${i * 0.08}s"><b>${esc(m.from)}</b><small>${esc(m.gist)}</small></li>`).join('') || none('Nothing pressing.');
-  $('#chat').innerHTML = (b.chat || []).map((m, i) => `<li style="--d:${i * 0.08}s"><b>${esc(m.from)}</b><small>${esc(m.gist)}</small></li>`).join('') || none('Nothing waiting.');
+  $('#mailL').innerHTML = (b.mail || []).map((m, i) => `<li style="--d:${i * 0.08}s"><b>${esc(m.from)}</b><small>${esc(m.gist)}</small></li>`).join('') || none(T('Nothing pressing.'));
+  $('#chat').innerHTML = (b.chat || []).map((m, i) => `<li style="--d:${i * 0.08}s"><b>${esc(m.from)}</b><small>${esc(m.gist)}</small></li>`).join('') || none(T('Nothing waiting.'));
   watch($('main'));
 }
 
@@ -236,9 +241,9 @@ async function runBrief() {
   if (busy) { if (ctl) ctl.abort(); return; }
   help(null);
   const src = active();
-  if (!src.length) { help(linked().length ? 'Turn on at least one account below.' : 'Connect an account first.'); go('#sources'); return; }
-  if (!aiReady) { help('The AI service is not set up on this server yet.'); return; }
-  busy = true; setState('Reading your day', 'thinking'); $('#goB').setAttribute('aria-label', 'Stop');
+  if (!src.length) { help(T(linked().length ? 'Turn on at least one account below.' : 'Connect an account first.')); go('#sources'); return; }
+  if (!aiReady) { help(T('The AI service is not set up on this server yet.')); return; }
+  busy = true; setState(T('Reading your day'), 'thinking'); $('#goB').setAttribute('aria-label', T('Stop'));
   ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 120000);
   try {
@@ -246,15 +251,15 @@ async function runBrief() {
     if (j.accounts) applyAccounts(j.accounts);
     render(j.brief);
     const notes = (j.brief.notes || []).join(' ');
-    setState('Updated ' + new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }));
+    setState((KO ? '업데이트 ' : 'Updated ') + new Date().toLocaleTimeString(I18N.locale, { hour: '2-digit', minute: '2-digit' }));
     if (notes) help(notes);
     if (prefs.auto) speak(j.brief.spoken);
   } catch (e) {
     if (e.name === 'AbortError') setState('');
-    else if (e.code === 'no_accounts') { help('Connect an account first.'); loadMe(); }
-    else setState(e.message || 'Try again');
+    else if (e.code === 'no_accounts') { help(T('Connect an account first.')); loadMe(); }
+    else setState(T(e.message || 'Try again'));
   } finally {
-    clearTimeout(timer); busy = false; document.body.classList.remove('thinking'); $('#goB').setAttribute('aria-label', 'Start my day');
+    clearTimeout(timer); busy = false; document.body.classList.remove('thinking'); $('#goB').setAttribute('aria-label', T('Start my day'));
   }
 }
 
@@ -267,7 +272,7 @@ async function ask(q) {
   addMsg('you', q);
   const el = addMsg('ai', '…');
   const src = active();
-  if (!src.length) { el.textContent = 'Connect an account below and I can read your day for you.'; return; }
+  if (!src.length) { el.textContent = T('Connect an account below and I can read your day for you.'); return; }
   chat.push({ role: 'user', content: q });
   try {
     const j = await api('/api/ask', { question: q, history: chat.slice(-9, -1), brief, tz, lang: prefs.lang, name: prefs.name, sources: src.map((s) => s.id) });
@@ -277,7 +282,7 @@ async function ask(q) {
     if (prefs.auto) speak(j.answer);
   } catch (e) {
     chat.pop();
-    el.textContent = e.message || 'Please try again.';
+    el.textContent = T(e.message || 'Please try again.');
   }
 }
 
@@ -286,7 +291,7 @@ const canSpeak = 'speechSynthesis' in window && 'SpeechSynthesisUtterance' in wi
 const langPrefix = () => (prefs.lang === 'ko' ? 'ko' : 'en');
 function voices() { return canSpeak ? speechSynthesis.getVoices().filter((v) => v.lang.toLowerCase().startsWith(langPrefix())) : []; }
 function pickVoice() { const list = voices(); return list.find((v) => v.voiceURI === prefs.voice) || list.find((v) => v.default) || list[0] || null; }
-function setSpeaking(on) { document.body.classList.toggle('speaking', on); $('#spkL').textContent = on ? 'Stop' : 'Listen'; }
+function setSpeaking(on) { document.body.classList.toggle('speaking', on); $('#spkL').textContent = T(on ? 'Stop' : 'Listen'); }
 function speak(text) {
   if (!canSpeak || !text) return;
   speechSynthesis.cancel();
@@ -301,7 +306,7 @@ function speak(text) {
 function fillVoices() {
   const sel = $('#voiceSel');
   if (!sel) return;
-  sel.innerHTML = '<option value="">Automatic</option>' + voices().map((v) => `<option value="${esc(v.voiceURI)}">${esc(v.name)}</option>`).join('');
+  sel.innerHTML = `<option value="">${T('Automatic')}</option>` + voices().map((v) => `<option value="${esc(v.voiceURI)}">${esc(v.name)}</option>`).join('');
   sel.value = voices().some((v) => v.voiceURI === prefs.voice) ? prefs.voice : '';
 }
 if (canSpeak) speechSynthesis.addEventListener?.('voiceschanged', fillVoices);
@@ -371,7 +376,7 @@ $('#footAbout').addEventListener('click', () => setAbout(true));
 /* settings */
 const sheet = $('#sheet');
 let savedT = 0, nameT = 0;
-function saved() { const l = $('#savedL'); l.textContent = 'Saved'; l.classList.add('on'); clearTimeout(savedT); savedT = setTimeout(() => { l.textContent = 'Changes save automatically'; l.classList.remove('on'); }, 1400); }
+function saved() { const l = $('#savedL'); l.textContent = T('Saved'); l.classList.add('on'); clearTimeout(savedT); savedT = setTimeout(() => { l.textContent = T('Changes save automatically'); l.classList.remove('on'); }, 1400); }
 function setPref(k, v) { prefs[k] = v; store.set(k, v); saved(); }
 function paintSeg(id, attr, val) { for (const b of document.querySelectorAll(`#${id} button`)) b.setAttribute('aria-pressed', String(String(b.dataset[attr]) === String(val))); }
 function paintSettings() {
@@ -397,7 +402,7 @@ $('#voiceSel').addEventListener('change', (e) => { setPref('voice', e.target.val
 const SAMPLE_LINE = { en: 'Good morning. I’m Spark, your personal assistant.', ko: '좋은 아침입니다. 저는 당신의 비서, 스파크예요.' };
 const preview = () => speak(SAMPLE_LINE[prefs.lang] || SAMPLE_LINE.en);
 $('#rateSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-r]'); if (!b) return; setPref('rate', Number(b.dataset.r)); paintSeg('rateSeg', 'r', prefs.rate); preview(); });
-$('#langSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-l]'); if (!b) return; setPref('lang', b.dataset.l); paintSeg('langSeg', 'l', prefs.lang); fillVoices(); });
+$('#langSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-l]'); if (!b) return; setPref('lang', b.dataset.l); paintSeg('langSeg', 'l', prefs.lang); fillVoices(); if (b.dataset.l !== I18N.lang) I18N.setLang(b.dataset.l); });
 $('#testV').addEventListener('click', preview);
 $('#clearC').addEventListener('click', () => { chat = []; $('#thread').innerHTML = ''; saved(); });
 document.addEventListener('keydown', (e) => {
@@ -466,10 +471,10 @@ document.addEventListener('keydown', (e) => {
   const p = new URLSearchParams(location.search);
   const ok = p.get('connected'), bad = p.get('auth_error');
   const name = (id) => SOURCES.find((s) => s.id === id)?.name || 'Account';
-  if (ok) { setState(`${name(ok)} connected`); store.set('lastAuto', 0); }
-  if (bad) help(`${name(bad)} sign-in didn’t finish. Try again, or ask your IT team to approve Spark.`);
+  if (ok) { setState(KO ? `${name(ok)} 연결됨` : `${name(ok)} connected`); store.set('lastAuto', 0); }
+  if (bad) help(KO ? `${name(bad)} 로그인이 완료되지 않았습니다. 다시 시도하거나 IT 담당자에게 Spark 승인을 요청해 주세요.` : `${name(bad)} sign-in didn’t finish. Try again, or ask your IT team to approve Spark.`);
   if (ok || bad) history.replaceState(null, '', location.pathname + location.hash);
-  if (framed) help('For sign-in, open Spark in its own tab: ' + location.origin);
+  if (framed) help(T('For sign-in, open Spark in its own tab: ') + location.origin);
 })();
 
 /* ---------- boot ---------- */
