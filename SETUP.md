@@ -181,6 +181,30 @@ public/              the website (index.html landing page, app.html and app.js a
 test/                automated tests with simulated services
 ```
 
+## Safety nets
+
+- **Tests before every publish.** Cloudflare's build runs `npm test` before `npx wrangler deploy` (Worker → Settings → Builds → Build command). If a test fails, nothing is published and the live site keeps the last working version.
+- **Tests on GitHub.** `.github/workflows/test.yml` runs the tests and a trial Cloudflare build on every push and pull request.
+- **Live check every 6 hours.** `.github/workflows/live-check.yml` opens the main pages and `/healthz?deep=1`, which asks both AI models a one-word question. If anything is wrong it opens a GitHub issue labelled `live-check` (GitHub emails the owner) and closes it once the check passes. Run it by hand under **Actions → Live check → Run workflow**.
+- **Safe updates.** Dependabot (`.github/dependabot.yml`) suggests small library updates once a month as pull requests. Merge one when its Tests check is green. Big (major) version jumps are skipped on purpose.
+
+## If something goes wrong
+
+| What you see | Likely cause | What to do |
+|---|---|---|
+| An issue titled “Spark live check found a problem” | The scheduled check failed | Read the issue: it says which part failed. It closes by itself when fixed. |
+| Sign-in fails for everyone | The `NYLAS_API_KEY` secret is missing or was changed | Cloudflare → Worker → Settings → Variables and Secrets. Create a new key in Nylas (API keys) if needed. |
+| Sign-in fails after changing the address | Nylas doesn’t know the new address | Nylas → Hosted authentication → Callback URIs: add `https://NEW-ADDRESS/auth/google/callback` and `/auth/microsoft/callback`. Also update `SITE_URL` in `wrangler.jsonc`. |
+| A new person can’t connect | The free Nylas plan holds 5 accounts in total | Ask people who stopped using Spark to press Disconnect (it frees the slot), or delete old entries in Nylas → Grants. More accounts need a paid Nylas plan. |
+| Everyone was signed out at once | The Nylas key changed; the cookie key comes from it | People sign in again. To avoid this, add a `SESSION_SECRET` secret (any 48+ random characters) before changing keys. |
+| One person is asked to sign in again | Sign-ins last 90 days, or they removed access | Connect again. |
+| About shows “Built-in assistant” | The free AI allowance (10,000 neurons a day) is used up, or the AI failed | It resets at 00:00 UTC (09:00 in Korea). Open `/healthz?deep=1`: if `main` is false for days, set a `WORKERS_AI_MODEL` variable to a current Workers AI model. |
+| Error 1102 “Worker exceeded resource limits” | The free plan’s CPU limit per request | Upgrade to Workers Paid ($5 a month), which raises the limit. |
+| A Cloudflare build failed | A test failed, so nothing was published | Worker → Deployments → the failed build → log. Fix, push again. |
+| The live check stopped running | GitHub pauses scheduled checks after 60 days without commits | GitHub → Actions → Live check → Enable workflow. |
+| Google or Microsoft asks for more than read access | The read-only list was changed | `READ_ONLY_SCOPES` in `lib/nylas.js`. |
+| A translation changed but Spark still says the old text | Server phrases are copied at build time | Run `npm run strings`, then `npm test`. |
+
 ## Before you launch
 
 - Fill in `CONTACT_EMAIL` and have someone qualified review the Privacy and Terms pages for your country.
