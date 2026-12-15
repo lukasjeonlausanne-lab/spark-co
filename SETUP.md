@@ -5,7 +5,7 @@ Spark is a personal assistant on its own website. People sign in with **Microsof
 - **AI:** works without any AI key, using Spark's built-in assistant. For AI-written summaries, add a free **GitHub Models** token, or **Microsoft Azure OpenAI**.
 - **Read-only:** Spark can't send, change or delete anything.
 - **No database:** nothing is stored on the server. Each person's sign-in is kept in an encrypted cookie in their own browser.
-- **Hosting:** a small Node.js app on Render (free plan), deployed from this GitHub project.
+- **Hosting:** Cloudflare Workers (free plan), deployed automatically from this GitHub project. Live at https://spark-co.soft-sound-df34.workers.dev.
 
 ---
 
@@ -15,7 +15,7 @@ Spark is a personal assistant on its own website. People sign in with **Microsof
 |---|---|---|
 | 1 | Optional AI: a **GitHub** token for GitHub Models, or an **Azure OpenAI** resource | GitHub Models: free, with daily limits. Azure: pay per use |
 | 2 | **Sign-in**: either a **Nylas** account (easiest), or your own Microsoft Entra app and Google Cloud client | Nylas: free for up to 5 connected accounts |
-| 4 | A **Render** account, where the site runs | Free plan |
+| 3 | A **Cloudflare** account, where the site runs | Free plan |
 
 ---
 
@@ -26,7 +26,7 @@ Without any AI key, Spark's **built-in assistant** sorts mail and calendar into 
 **Free: GitHub Models** (run by GitHub, a Microsoft company)
 1. Open https://github.com/settings/personal-access-tokens/new.
 2. Name it `Spark`, choose an expiry, and under **Permissions → Account permissions** set **Models** to **Read-only**.
-3. Click **Generate token**, copy it, and set it in Render as `GITHUB_MODELS_TOKEN`.
+3. Click **Generate token**, copy it, and add it in Cloudflare as a secret named `GITHUB_MODELS_TOKEN` (Step 5).
 
 The free tier has daily request limits and smaller inputs, which is fine for a few people. Spark uses `openai/gpt-4.1-mini` unless you set `GITHUB_MODELS_MODEL`.
 
@@ -45,10 +45,10 @@ Nylas is a service that is already registered with Microsoft and Google, so you 
 
 1. Sign up at https://dashboard-v3.nylas.com. A **Sandbox** application is created for you.
 2. In that application, open **Hosted authentication → Callback URIs** and add both:
-   - `https://YOUR-SITE.onrender.com/auth/microsoft/callback`
-   - `https://YOUR-SITE.onrender.com/auth/google/callback`
+   - `https://YOUR-SITE/auth/microsoft/callback`
+   - `https://YOUR-SITE/auth/google/callback`
 3. Copy the application's **Client ID**, and create an **API key** under **API Keys**.
-4. In Render → **Environment**, set `NYLAS_CLIENT_ID` and `NYLAS_API_KEY`. Both sign-in buttons then work.
+4. Put the Client ID in `wrangler.jsonc` as `NYLAS_CLIENT_ID`, and add the API key in Cloudflare as a secret named `NYLAS_API_KEY` (Step 5). Both sign-in buttons then work.
 
 Things to know:
 - The free Sandbox allows **5 connected accounts in total**. Disconnecting an account in Spark frees its slot. Paid Nylas plans remove the limit.
@@ -65,10 +65,10 @@ When `NYLAS_API_KEY` is set, Spark uses Nylas and ignores Steps 2b and 3.
 3. **Supported account types:**
    - For your own company only, pick **single tenant**, then set `MS_TENANT` to your tenant ID.
    - For any company, pick **multitenant** and keep `MS_TENANT=organizations`.
-4. **Redirect URI:** platform **Web**, address `https://YOUR-SITE.onrender.com/auth/microsoft/callback`. Add `http://localhost:3000/auth/microsoft/callback` too, for testing.
+4. **Redirect URI:** platform **Web**, address `https://YOUR-SITE/auth/microsoft/callback`. Add `http://localhost:3000/auth/microsoft/callback` too, for testing.
 5. **Certificates & secrets** → **New client secret**. Keep the secret value and the **Application (client) ID** for Step 5.
 
-Shortcut: `bash create-microsoft-signin.sh https://YOUR-SITE.onrender.com` in Azure Cloud Shell does steps 1 to 6 and prints both values.
+Shortcut: `bash create-microsoft-signin.sh https://YOUR-SITE` in Azure Cloud Shell does steps 1 to 6 and prints both values.
 6. **API permissions** → Microsoft Graph → **Delegated**. Add:
    - `User.Read`, `Mail.Read`, `Calendars.Read`, `Chat.Read`
    - `offline_access`, `openid`, `profile`, `email`
@@ -83,8 +83,8 @@ Teams chats only work with work or school accounts, not personal Microsoft accou
 3. **OAuth consent screen:**
    - Type **External**.
    - Add the scopes `gmail.readonly` and `calendar.readonly`.
-   - Add your Privacy page (`https://YOUR-SITE.onrender.com/privacy`) and Terms page.
-4. **Credentials** → **Create OAuth client ID** → type **Web application**. Add the redirect URI `https://YOUR-SITE.onrender.com/auth/google/callback`, plus the `localhost` version.
+   - Add your Privacy page (`https://YOUR-SITE/privacy`) and Terms page.
+4. **Credentials** → **Create OAuth client ID** → type **Web application**. Add the redirect URI `https://YOUR-SITE/auth/google/callback`, plus the `localhost` version.
 5. Keep the client ID and secret for Step 5.
 
 **Important:** while the app is in **Testing** mode, only the test users you add (up to 100) can sign in. To open Gmail access to everyone, Google requires app verification. Because Gmail is a restricted scope, that includes an independent security assessment, which takes time and costs money. Microsoft sign-in has no such step.
@@ -95,39 +95,33 @@ Teams chats only work with work or school accounts, not personal Microsoft accou
 npm install
 cp .env.example .env      # then fill in .env
 npm start                 # open http://localhost:3000
-npm test                  # optional: 13 automated checks
+npm test                  # optional: automated checks
 ```
 
 The console shows whether Microsoft, Google and Azure OpenAI are ready. Anything not set up is shown as "Not set up yet" on the site.
 
-## Step 5: Add your keys on Render
+## Step 5: Host it on Cloudflare
 
-The site runs on Render's free plan. To switch on sign-in and the AI, open the **Render Dashboard**, choose the **spark-co** service, then **Environment**. Fill in:
-
-| Name | Value |
-|---|---|
-| `GITHUB_MODELS_TOKEN` | Optional, free AI, from Step 1 |
-| `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT` | Optional, from Step 1 |
-| `NYLAS_CLIENT_ID`, `NYLAS_API_KEY` | From Step 2 (Nylas). This is all sign-in needs |
-| `MS_CLIENT_ID`, `MS_CLIENT_SECRET` | Only without Nylas: from Step 2b. Or run `bash create-microsoft-signin.sh https://YOUR-SITE.onrender.com` in Azure Cloud Shell, which prints both |
-| `MS_TENANT` | Already `organizations`. Change it to your tenant ID to allow only your company |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Only without Nylas: from Step 3 |
-| `CONTACT_EMAIL` | Shown on the Privacy and Terms pages |
-
-Save, and Render restarts the site. `SESSION_SECRET` is created for you automatically.
-
-### Or host it on Cloudflare (free, never sleeps)
-
-The same code also runs on **Cloudflare Workers** (`worker.js` and `wrangler.jsonc`). Cloudflare serves the page files itself and runs sign-in and the API through the same server code. The free plan doesn't go to sleep, and every push to GitHub deploys automatically.
+The site runs on **Cloudflare Workers** (`worker.js` and `wrangler.jsonc`). Cloudflare serves the page files itself and runs sign-in and the API through the same server code as `npm start`. The free plan doesn't go to sleep, and every push to GitHub deploys automatically.
 
 1. Sign up at https://dash.cloudflare.com/sign-up.
 2. **Workers & Pages → Create → Import a repository**, connect GitHub and pick this project. Keep the deploy command `npx wrangler deploy`.
-3. In the new Worker: **Settings → Variables and Secrets → Add → Secret**, name `NYLAS_API_KEY`, and paste your Nylas key. Optionally add `GITHUB_MODELS_TOKEN` the same way.
-4. In Nylas, add the Worker's address to **Callback URIs**: `https://spark-co.YOUR-SUBDOMAIN.workers.dev/auth/microsoft/callback` and `/auth/google/callback`.
+3. In the new Worker, open **Settings → Variables and Secrets → Add variable**, tick **Secret**, and add:
 
-`NYLAS_CLIENT_ID` and the other plain settings are already in `wrangler.jsonc`. The cookie key is derived from `NYLAS_API_KEY`, so no `SESSION_SECRET` is needed (you can still set one).
+| Name | Value |
+|---|---|
+| `NYLAS_API_KEY` | From Step 2 (Nylas). This is all sign-in needs |
+| `GITHUB_MODELS_TOKEN` | Optional, free AI, from Step 1 |
+| `AZURE_OPENAI_ENDPOINT`, `AZURE_OPENAI_API_KEY`, `AZURE_OPENAI_DEPLOYMENT` | Optional, from Step 1 |
+| `MS_CLIENT_ID`, `MS_CLIENT_SECRET`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | Only without Nylas: from Steps 2b and 3 |
 
-**Free plan note:** the site goes to sleep after 15 minutes without visitors. The next visit wakes it in about a minute. Render's paid plans stay awake.
+4. In Nylas, add the Worker's address to **Callback URIs** (Step 2).
+
+Plain settings (`COMPANY_NAME`, `NYLAS_CLIENT_ID`, `NYLAS_API_URI`, and optionally `CONTACT_EMAIL` or `MS_TENANT`) go under `vars` in `wrangler.jsonc`. The cookie key is derived from `NYLAS_API_KEY`, so no `SESSION_SECRET` is needed (you can still add one as a secret).
+
+**Address:** the free address looks like `spark-co.YOUR-SUBDOMAIN.workers.dev`. You can change the middle part under **Workers & Pages → Account details → Subdomain**, or add your own domain under the Worker's **Settings → Domains & Routes**. After either change, add the new callback addresses in Nylas.
+
+Any other Node.js host works too: run `npm ci --omit=dev` and `npm start`, and set `BASE_URL` to the site's address.
 
 ---
 
@@ -164,6 +158,8 @@ lib/google.js        reads Gmail and Google Calendar
 lib/ai.js            AI summary and answers (Azure OpenAI or GitHub Models)
 lib/local.js         built-in assistant, used when no AI is set or it fails
 lib/crypto.js        cookie encryption
+worker.js            Cloudflare Workers entry point
+wrangler.jsonc       Cloudflare settings
 public/              the website (index.html, app.js, privacy.html, terms.html, logo)
 test/                automated tests with simulated services
 ```

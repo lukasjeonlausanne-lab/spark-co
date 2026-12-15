@@ -40,7 +40,8 @@ export function createApp(env = process.env, opts = {}) {
   }
   initKey(secret);
   const port = Number(env.PORT) || 3000;
-  // On Render, RENDER_EXTERNAL_URL is set automatically to the site's address.
+  // BASE_URL is the site's address. On Cloudflare, worker.js fills it in from the request;
+  // RENDER_EXTERNAL_URL is kept for hosts that set it automatically.
   const BASE = String(env.BASE_URL || env.RENDER_EXTERNAL_URL || `http://localhost:${port}`).replace(/\/+$/, '');
   const ORIGIN = new URL(BASE).origin;
   const SECURE = BASE.startsWith('https://');
