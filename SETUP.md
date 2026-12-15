@@ -125,6 +125,8 @@ The site runs on **Cloudflare Workers** (`worker.js` and `wrangler.jsonc`). Clou
 
 Plain settings (`COMPANY_NAME`, `NYLAS_CLIENT_ID`, `NYLAS_API_URI`, and optionally `CONTACT_EMAIL` or `MS_TENANT`) go under `vars` in `wrangler.jsonc`. The cookie key is derived from `NYLAS_API_KEY`, so no `SESSION_SECRET` is needed (you can still add one as a secret).
 
+**Permissions:** sign-in asks only for read-only permissions (`lib/nylas.js`, `READ_ONLY_SCOPES`): Gmail and Google Calendar read-only, and Microsoft `Mail.Read`, `Calendars.Read`, `User.Read`, `offline_access`. Without them Nylas would use its own defaults, which allow changing mail and calendars. The page `/it` explains this to IT teams in English and Korean.
+
 **Address:** the free address looks like `spark.YOUR-SUBDOMAIN.workers.dev` (this one is `spark.sparkandco.workers.dev`). You can change the middle part under **Workers & Pages → Account details → Subdomain**, or add your own domain under the Worker's **Settings → Domains & Routes**. After either change, add the new callback addresses in Nylas.
 
 Any other Node.js host works too: run `npm ci --omit=dev` and `npm start`, and set `BASE_URL` to the site's address.
@@ -175,7 +177,7 @@ lib/langs.js         the language list the server accepts
 lib/strings.js       server phrases copied from public/lang (npm run strings)
 worker.js            Cloudflare Workers entry point
 wrangler.jsonc       Cloudflare settings
-public/              the website (index.html landing page, app.html and app.js assistant, privacy.html, terms.html, logo)
+public/              the website (index.html landing page, app.html and app.js assistant, privacy.html, terms.html, it.html for IT teams, manifest and icons for installing, og-image.jpg for link previews)
 test/                automated tests with simulated services
 ```
 
