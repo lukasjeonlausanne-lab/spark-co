@@ -7,6 +7,7 @@ import { handleAsNodeRequest } from 'cloudflare:node';
 import { createApp } from './server.js';
 import privacy from './public/privacy.html';
 import terms from './public/terms.html';
+import itPage from './public/it.html';
 
 // Same security headers as public/_headers, for the pages served from here.
 const PAGE_HEADERS = {
@@ -29,7 +30,7 @@ function portFor(origin, env) {
     const vars = Object.fromEntries(Object.entries(env).filter(([, v]) => typeof v === 'string'));
     // The AI binding (Cloudflare Workers AI) is passed on as well, so the app can use it without a key.
     const app = createApp({ ...vars, AI: env.AI, BASE_URL: vars.BASE_URL || origin }, {
-      pages: { 'privacy.html': privacy, 'terms.html': terms },
+      pages: { 'privacy.html': privacy, 'terms.html': terms, 'it.html': itPage },
       staticFiles: false,
     });
     port = nextPort++;

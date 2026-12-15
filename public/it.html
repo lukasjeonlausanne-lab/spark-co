@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>For IT teams · {{COMPANY}}</title>
+<meta name="description" content="What Spark asks for, where the data goes, and how to approve or block it.">
+<link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=3">
+<link rel="icon" type="image/png" sizes="192x192" href="/favicon.png?v=3">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,400&family=Inter:wght@300;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:#0a0a0a;color:#f4f4f2;font:300 17px/1.75 "Inter",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+main{max-width:760px;margin:0 auto;padding:40px 24px 96px}
+header{display:flex;justify-content:space-between;align-items:center;padding-bottom:48px}
+header img{height:30px;width:auto;display:block}
+a{color:#6f8cff}
+.ml{font:500 11px/1.4 "Inter",sans-serif;letter-spacing:.2em;text-transform:uppercase;color:rgba(244,244,242,.58);text-decoration:none}
+h1{font:500 clamp(48px,9vw,84px)/1 "Cormorant Garamond","Times New Roman",serif;letter-spacing:-.02em;margin:0 0 12px}
+h1 em{font-style:italic;font-weight:400}
+h2{font:500 30px/1.15 "Cormorant Garamond","Times New Roman",serif;margin:48px 0 10px;padding-top:24px;border-top:1px solid rgba(244,244,242,.14)}
+p,li{color:rgba(244,244,242,.82)}
+ul{padding-left:20px}
+strong{font-weight:500;color:#f4f4f2}
+ol.flow{padding-left:22px}ol.flow li{margin:4px 0}
+code{font:400 14px/1.4 ui-monospace,SFMono-Regular,Menlo,monospace;background:rgba(244,244,242,.08);padding:1px 6px;border-radius:5px;color:#f4f4f2}
+.tabs{display:flex;gap:8px;margin:0 0 28px}
+.tabs button{font:500 12px/1 "Inter",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:rgba(244,244,242,.7);background:none;border:1px solid rgba(244,244,242,.2);border-radius:99px;padding:10px 16px;min-height:36px;cursor:pointer}
+.tabs button[aria-pressed="true"]{background:#f4f4f2;color:#0a0a0a;border-color:#f4f4f2}
+.note{border:1px solid rgba(111,140,255,.4);background:rgba(16,68,252,.08);border-radius:14px;padding:16px 20px;margin-top:20px}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<header><a href="/" aria-label="Back to Spark"><img src="/logo-dark.webp" alt="Spark &amp; Co" width="64" height="30"></a><a class="ml" href="/">Back to Spark</a></header>
+<div class="tabs" role="group" aria-label="Language"><button type="button" data-l="en" aria-pressed="true">English</button><button type="button" data-l="ko" aria-pressed="false">한국어</button></div>
+<article lang="en" id="en">
+<span class="ml">Last updated December 15, 2026</span>
+<h1><em>For IT teams</em></h1>
+<p>Someone in your organisation wants to use Spark, a personal assistant made by {{COMPANY}}. It reads that person’s own mail and calendar and sums up their day. This page lists exactly what Spark asks for and where the data goes, so you can approve or block it.</p>
+
+<h2>Permissions Spark asks for</h2>
+<ul>
+<li><strong>Microsoft 365</strong> (delegated, for the signed-in person only): <code>Mail.Read</code>, <code>Calendars.Read</code>, <code>User.Read</code>, <code>offline_access</code>.</li>
+<li><strong>Google:</strong> <code>gmail.readonly</code>, <code>calendar.readonly</code>, plus basic profile (name and email address).</li>
+</ul>
+<p>All of these are read-only. Spark asks for no permission to send, change or delete anything, and it has no code that does. The current version does not read Microsoft Teams chats.</p>
+
+<h2>Where the data goes</h2>
+<ol class="flow">
+<li>Microsoft or Google</li>
+<li>Nylas, Inc. (USA), which handles sign-in and fetches the items for Spark</li>
+<li>Spark’s server, running on Cloudflare Workers</li>
+<li>Cloudflare Workers AI, in the same Cloudflare account, which writes the summary</li>
+<li>The person’s own browser</li>
+</ol>
+<p><strong>What is read:</strong> email from the last 24 hours and today’s calendar. When the person asks a question: the last three days of email and the next seven days of calendar. Only when the person presses the spark, asks a question, or has “Start on open” turned on.</p>
+<p><strong>What is kept:</strong> Spark has no database. The sign-in reference sits in an encrypted cookie in the person’s browser. Nylas holds the sign-in tokens for the connection until the person disconnects. Cloudflare states that Workers AI does not keep inputs or outputs after answering and does not use them to train models. Server logs record request addresses and error codes, not mail content. Full details: <a href="/privacy">Privacy</a>.</p>
+
+<h2>Approving Spark</h2>
+<p><strong>Microsoft 365.</strong> If your tenant requires admin consent, the person sees a “Need admin approval” screen. To allow Spark, open the Microsoft Entra admin center, go to <strong>Enterprise applications</strong>, and either approve the request under <strong>Admin consent requests</strong> or open the application named on the sign-in screen and choose <strong>Permissions → Grant admin consent</strong>.</p>
+<p><strong>Google Workspace.</strong> In the Admin console, go to <strong>Security → Access and data control → API controls → Manage third-party app access</strong>, find the application named on the sign-in screen, and set it to Trusted, Limited or Blocked.</p>
+
+<h2>Blocking or removing Spark</h2>
+<ul>
+<li><strong>The person:</strong> Spark → Settings → Accounts → Disconnect.</li>
+<li><strong>Microsoft 365:</strong> in Enterprise applications, open the application, then turn off <strong>Enabled for users to sign in</strong> under Properties, or delete it.</li>
+<li><strong>Google:</strong> set the application to Blocked in API controls. A personal account can remove it at <a href="https://myaccount.google.com/connections" rel="noopener">myaccount.google.com/connections</a>.</li>
+</ul>
+
+<div class="note"><p><strong>Current status.</strong> Spark is in an early test phase. Sign-in currently runs through Nylas’s test (sandbox) environment. That is why a Nylas notice appears before sign-in and the application is named after Nylas (for Google, “Nylas Developer Sandbox”) rather than Spark &amp; Co. Before wider use, Spark needs its own registered Microsoft and Google applications.</p></div>
+
+<h2>Contact</h2>
+<p>Questions: {{CONTACT}}.</p>
+</article>
+<article lang="ko" id="ko" hidden>
+<span class="ml">최종 수정일 2026년 12월 15일</span>
+<h1><em>IT 담당자용 안내</em></h1>
+<p>귀사의 한 직원이 {{COMPANY}}가 만든 개인 비서 Spark를 사용하려고 합니다. Spark는 본인의 메일과 일정을 읽고 하루를 요약해 줍니다. 승인 또는 차단을 판단하실 수 있도록 Spark가 요청하는 권한과 데이터가 오가는 경로를 정확히 안내합니다.</p>
+
+<h2>Spark가 요청하는 권한</h2>
+<ul>
+<li><strong>Microsoft 365</strong> (로그인한 본인 계정에 한한 위임 권한): <code>Mail.Read</code>, <code>Calendars.Read</code>, <code>User.Read</code>, <code>offline_access</code>.</li>
+<li><strong>Google:</strong> <code>gmail.readonly</code>, <code>calendar.readonly</code> 및 기본 프로필(이름, 이메일 주소).</li>
+</ul>
+<p>모두 읽기 전용입니다. Spark는 보내기·수정·삭제 권한을 요청하지 않으며, 그런 기능의 코드도 없습니다. 현재 버전은 Microsoft Teams 채팅을 읽지 않습니다.</p>
+
+<h2>데이터 경로</h2>
+<ol class="flow">
+<li>Microsoft 또는 Google</li>
+<li>Nylas, Inc.(미국): 로그인을 처리하고 Spark를 위해 항목을 가져옵니다</li>
+<li>Cloudflare Workers에서 실행되는 Spark 서버</li>
+<li>같은 Cloudflare 계정의 Cloudflare Workers AI: 요약을 작성합니다</li>
+<li>사용자 본인의 브라우저</li>
+</ol>
+<p><strong>읽는 범위:</strong> 최근 24시간의 메일과 오늘 일정. 질문할 때는 최근 3일의 메일과 앞으로 7일의 일정. 사용자가 스파크를 누르거나, 질문하거나, ‘열 때 시작’을 켜 둔 경우에만 읽습니다.</p>
+<p><strong>보관:</strong> Spark에는 데이터베이스가 없습니다. 로그인 정보는 사용자 브라우저의 암호화된 쿠키에 있습니다. 사용자가 연결을 끊을 때까지 Nylas가 로그인 토큰을 보관합니다. Cloudflare는 Workers AI가 응답 후 입력과 출력을 보관하지 않고 모델 학습에도 쓰지 않는다고 밝히고 있습니다. 서버 로그에는 요청 주소와 오류 코드만 남고 메일 내용은 남지 않습니다. 자세한 내용: <a href="/privacy">개인정보 처리방침</a>(영문).</p>
+
+<h2>Spark 승인하기</h2>
+<p><strong>Microsoft 365.</strong> 관리자 동의가 필요한 조직이라면 사용자에게 ‘관리자 승인 필요’ 화면이 나타납니다. 허용하려면 Microsoft Entra 관리 센터의 <strong>엔터프라이즈 애플리케이션</strong>에서 <strong>관리자 동의 요청</strong>을 승인하거나, 로그인 화면에 표시된 앱을 열어 <strong>권한 → 관리자 동의 부여</strong>를 선택하세요.</p>
+<p><strong>Google Workspace.</strong> 관리 콘솔에서 <strong>보안 → 액세스 및 데이터 관리 → API 제어 → 서드 파티 앱 액세스 관리</strong>로 이동해 로그인 화면에 표시된 앱을 찾은 뒤 신뢰함, 제한됨, 차단됨 중에서 고르세요.</p>
+
+<h2>차단하거나 해제하기</h2>
+<ul>
+<li><strong>사용자 본인:</strong> Spark → 설정 → 계정 → 연결 끊기.</li>
+<li><strong>Microsoft 365:</strong> 엔터프라이즈 애플리케이션에서 해당 앱을 열고 속성의 <strong>사용자 로그인 사용</strong>을 끄거나 앱을 삭제하세요.</li>
+<li><strong>Google:</strong> API 제어에서 해당 앱을 차단됨으로 설정하세요. 개인 계정은 <a href="https://myaccount.google.com/connections" rel="noopener">myaccount.google.com/connections</a>에서 해제할 수 있습니다.</li>
+</ul>
+
+<div class="note"><p><strong>현재 상태.</strong> Spark는 초기 시험 단계입니다. 지금은 Nylas의 시험(샌드박스) 환경으로 로그인하기 때문에 로그인 전에 Nylas 안내 화면이 나오고, 앱 이름도 Spark &amp; Co가 아니라 Nylas 이름(Google의 경우 ‘Nylas Developer Sandbox’)으로 표시됩니다. 널리 사용하기 전에 Spark 자체의 Microsoft·Google 앱 등록이 필요합니다.</p></div>
+
+<h2>문의</h2>
+<p>문의: {{CONTACT}}.</p>
+</article>
+</main>
+<script src="/it.js"></script>
+</body>
+</html>

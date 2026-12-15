@@ -345,6 +345,8 @@ export function createApp(env = process.env, opts = {}) {
   app.get(['/privacy.html', '/terms.html'], (req, res) => res.redirect(301, req.path.replace('.html', '')));
   app.get('/privacy', page('privacy.html'));
   app.get('/terms', page('terms.html'));
+  app.get('/it', page('it.html'));
+  app.get('/it.html', (req, res) => res.redirect(301, '/it'));
   app.get('/healthz', (req, res) => res.json({ ok: true }));
 
   if (opts.staticFiles !== false) {

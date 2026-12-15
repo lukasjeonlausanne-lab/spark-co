@@ -244,3 +244,15 @@ test('privacy and terms pages are filled in', async () => {
   const raw = await realFetch(local + '/privacy.html', { redirect: 'manual' });
   assert.equal(raw.status, 301);
 });
+
+test('the IT page lists the read-only permissions in English and Korean', async () => {
+  const server = createApp({ SESSION_SECRET: 'it-page-test-'.padEnd(48, 'x'), BASE_URL: 'https://spark.example', COMPANY_NAME: 'Spark & Co', CONTACT_EMAIL: 'hello@spark.example' }).listen(0);
+  try {
+    const res = await realFetch(`http://127.0.0.1:${server.address().port}/it`);
+    const html = await res.text();
+    assert.equal(res.status, 200, html.slice(0, 300));
+    for (const s of ['Mail.Read', 'Calendars.Read', 'gmail.readonly', 'calendar.readonly', 'IT 담당자용 안내', 'mailto:hello@spark.example']) assert.ok(html.includes(s), s);
+    assert.ok(!/\{\{\w+\}\}/.test(html), 'no placeholders left');
+    assert.ok(!/Mail\.ReadWrite|gmail\.modify|Mail\.Send/.test(html));
+  } finally { server.close(); }
+});
