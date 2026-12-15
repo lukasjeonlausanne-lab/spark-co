@@ -1,0 +1,22 @@
+# Runs the tests and a trial Cloudflare build on every change, so a mistake shows up here
+# (with a red cross on GitHub) instead of on the live site.
+name: Tests
+on:
+  push:
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - name: Trial Cloudflare build (nothing is deployed)
+        run: npx wrangler deploy --dry-run --outdir dist

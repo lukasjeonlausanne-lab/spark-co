@@ -1,0 +1,55 @@
+# Checks the live site every 6 hours. If something is wrong it opens a GitHub issue
+# (GitHub emails the repository owner about new issues), and closes it when all is well again.
+# You can also run it by hand: Actions → Live check → Run workflow.
+name: Live check
+on:
+  schedule:
+    - cron: '17 */6 * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency: live-check
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      SITE: https://spark.sparkandco.workers.dev
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Check the pages, sign-in and AI
+        id: check
+        run: |
+          : > problems.md
+          for p in / /app /privacy /terms /it /manifest.webmanifest; do
+            code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$SITE$p" || echo 000)
+            [ "$code" = "200" ] || echo "- \`$p\` answered $code instead of 200" >> problems.md
+          done
+          health=$(curl -s --max-time 90 "$SITE/healthz?deep=1" || echo '{}')
+          echo "$health"
+          echo "$health" | jq -e '.signIn == true' > /dev/null 2>&1 \
+            || echo "- Sign-in is not set up. Check that the \`NYLAS_API_KEY\` secret is still in Cloudflare (Worker → Settings → Variables and Secrets)." >> problems.md
+          echo "$health" | jq -e '.ok == true' > /dev/null 2>&1 \
+            || echo "- No AI is answering, so Spark is using its built-in assistant. Health check said: \`$health\`" >> problems.md
+          echo "$health" | jq -e '.ai.main.ok != false' > /dev/null 2>&1 \
+            || echo "- The main AI model did not answer (Spark falls back to the backup model). If this repeats, Cloudflare may have retired it: set a \`WORKERS_AI_MODEL\` variable to a current model. Health check said: \`$health\`" >> problems.md
+          echo "$health" | jq -e '.ai.backup.ok != false' > /dev/null 2>&1 \
+            || echo "- The backup AI model did not answer. If this repeats, set \`WORKERS_AI_BACKUP_MODEL\` to a current model." >> problems.md
+          if [ -s problems.md ]; then echo "failed=true" >> "$GITHUB_OUTPUT"; cat problems.md; else echo "failed=false" >> "$GITHUB_OUTPUT"; echo "All good."; fi
+      - name: Report
+        run: |
+          open=$(gh issue list --repo "$REPO" --state open --label live-check --json number --jq '.[0].number // empty')
+          if [ "${{ steps.check.outputs.failed }}" = "true" ]; then
+            { echo "The scheduled live check of $SITE found a problem:"; echo; cat problems.md; echo; echo "See SETUP.md → *If something goes wrong* for what to do. This issue closes by itself once the check passes again."; } > body.md
+            if [ -n "$open" ]; then
+              gh issue comment "$open" --repo "$REPO" --body-file body.md
+            else
+              gh label create live-check --repo "$REPO" --color d73a4a --description "Opened by the scheduled live check" 2>/dev/null || true
+              gh issue create --repo "$REPO" --title "Spark live check found a problem" --label live-check --body-file body.md
+            fi
+            exit 1
+          elif [ -n "$open" ]; then
+            gh issue close "$open" --repo "$REPO" --comment "The live check passes again, so this is closed automatically."
+          fi
