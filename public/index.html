@@ -8,6 +8,13 @@
 <meta property="og:title" content="Spark &amp; Co">
 <meta property="og:description" content="Your day, in one breath. A private, read-only assistant for email, meetings and messages.">
 <meta property="og:type" content="website">
+<meta property="og:url" content="https://spark.sparkandco.workers.dev/">
+<meta property="og:site_name" content="Spark &amp; Co">
+<meta property="og:image" content="https://spark.sparkandco.workers.dev/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Spark &amp; Co · Your day, in one breath.">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0a0a0a">
 <link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
 <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=3">
@@ -22,7 +29,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0a0a0a;--surf:#121212;--ink:#f4f4f2;--dim:rgba(244,244,242,.6);--faint:rgba(244,244,242,.34);--hair:rgba(244,244,242,.14);--blue:#1044fc;--blue2:#6f8cff;--serif:"Cormorant Garamond","Times New Roman",serif;--sans:"Inter",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;--ease:cubic-bezier(.2,.7,.1,1)}
+:root{color-scheme:dark;--bg:#0a0a0a;--surf:#121212;--ink:#f4f4f2;--dim:rgba(244,244,242,.6);--faint:rgba(244,244,242,.42);--hair:rgba(244,244,242,.14);--blue:#1044fc;--blue2:#6f8cff;--serif:"Cormorant Garamond","Times New Roman",serif;--sans:"Inter",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;--ease:cubic-bezier(.2,.7,.1,1)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html.lenis,html.lenis body{height:auto}.lenis.lenis-smooth{scroll-behavior:auto!important}
@@ -96,7 +103,7 @@ footer .langsel{min-height:34px}
 .spark img{position:relative;display:block;height:46px;width:auto;animation:glow 3.2s ease-in-out infinite}
 @keyframes glow{0%,100%{filter:drop-shadow(0 0 3px rgba(255,255,255,.18)) drop-shadow(0 0 14px rgba(16,68,252,.45))}50%{filter:drop-shadow(0 0 5px rgba(255,255,255,.3)) drop-shadow(0 0 26px rgba(16,68,252,.75))}}
 @keyframes halo{0%,100%{opacity:.55;transform:translate(-50%,-50%) scale(.92)}50%{opacity:1;transform:translate(-50%,-50%) scale(1.06)}}
-.card h3{font-size:clamp(30px,3vw,42px);line-height:1.02}
+.card .ct{margin:0;font-family:var(--serif);font-weight:500;letter-spacing:-.02em;font-size:clamp(30px,3vw,42px);line-height:1.02;overflow-wrap:break-word}
 .card .say{margin-top:10px;color:var(--dim);font-weight:300}
 .card ol{list-style:none;margin:22px 0 0;padding:0;display:grid}
 .card li{display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:baseline;padding:14px 0;border-top:1px solid var(--hair)}
@@ -179,7 +186,7 @@ html.nolatin .mask .w{padding-bottom:.25em;margin-bottom:-.25em}
 html.nolatin .hero h1{font-size:clamp(44px,7vw,112px)}
 html.nolatin h2.big{font-size:clamp(36px,5.2vw,80px);max-width:20ch}
 html.nolatin .final h2{font-size:clamp(48px,8vw,128px)}
-html.nolatin .card h3{font-size:clamp(26px,2.5vw,34px)}
+html.nolatin .card .ct{font-size:clamp(26px,2.5vw,34px);letter-spacing:-.02em;line-height:1.2}
 </style>
 </head>
 <body>
@@ -218,7 +225,7 @@ html.nolatin .card h3{font-size:clamp(26px,2.5vw,34px)}
           <span class="spark" aria-hidden="true"><img src="/logo-dark.webp" alt="" width="98" height="46"></span>
           <span class="wave" aria-hidden="true"><i style="--k:0"></i><i style="--k:1"></i><i style="--k:2"></i><i style="--k:3"></i><i style="--k:4"></i><i style="--k:5"></i><i style="--k:6"></i></span>
         </div>
-        <h3>Good morning.</h3>
+        <p class="ct">Good morning.</p>
         <p class="say">Three things today. The contract comes first.</p>
         <ol>
           <li><span class="n">1</span><span class="t">Sign the supplier contract<small>Email · from Mina</small></span><span class="when">BY 5 PM</span></li>

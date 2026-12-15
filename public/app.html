@@ -7,6 +7,13 @@
 <meta name="description" content="Spark is your personal assistant. Connect Microsoft 365 or Google and it tells you what matters today: priorities, meetings, email and messages, out loud.">
 <meta property="og:title" content="Spark &amp; Co">
 <meta property="og:description" content="Your personal assistant for email, meetings and messages.">
+<meta property="og:url" content="https://spark.sparkandco.workers.dev/app">
+<meta property="og:site_name" content="Spark &amp; Co">
+<meta property="og:image" content="https://spark.sparkandco.workers.dev/og-image.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Spark &amp; Co · Your day, in one breath.">
+<meta name="twitter:card" content="summary_large_image">
 <meta name="theme-color" content="#0a0a0a">
 <meta name="robots" content="noindex">
 <link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
@@ -22,7 +29,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:dark;--bg:#0a0a0a;--surf:#141414;--surf2:#101010;--ink:#f4f4f2;--dim:rgba(244,244,242,.58);--faint:rgba(244,244,242,.32);--hair:rgba(244,244,242,.14);--blue:#1044fc;--blue2:#6f8cff;--red:#ff6b6b;--serif:"Cormorant Garamond","Times New Roman",serif;--sans:"Inter",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;--ease:cubic-bezier(.2,.7,.1,1)}
+:root{color-scheme:dark;--bg:#0a0a0a;--surf:#141414;--surf2:#101010;--ink:#f4f4f2;--dim:rgba(244,244,242,.58);--faint:rgba(244,244,242,.42);--hair:rgba(244,244,242,.14);--blue:#1044fc;--blue2:#6f8cff;--red:#ff6b6b;--serif:"Cormorant Garamond","Times New Roman",serif;--sans:"Inter",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;--ease:cubic-bezier(.2,.7,.1,1)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html.lenis,html.lenis body{height:auto}.lenis.lenis-smooth{scroll-behavior:auto!important}.lenis.lenis-smooth [data-lenis-prevent]{overscroll-behavior:contain}.lenis.lenis-stopped{overflow:hidden}
@@ -117,7 +124,7 @@ body.cur,body.cur a,body.cur button,body.cur label{cursor:none}body.cur input,bo
 </style>
 <header class="nav">
   <div class="in">
-    <button class="mb" id="menuB" aria-expanded="false" aria-controls="menu" data-cursor="MENU"><i aria-hidden="true"><b></b><b></b></i><span class="ml" style="color:var(--ink)">Menu</span></button>
+    <button class="mb" id="menuB" aria-expanded="false" aria-controls="menu" aria-label="Menu" data-cursor="MENU"><i aria-hidden="true"><b></b><b></b></i><span class="ml" style="color:var(--ink)">Menu</span></button>
     <button type="button" id="logoB" aria-label="About Spark &amp; Co" aria-controls="about" aria-expanded="false" data-cursor="ABOUT"><img src="/logo-dark.webp" alt="Spark &amp; Co" width="60" height="28" fetchpriority="high"></button>
     <div class="rt">
       <a class="pips" id="pips" href="#sources" aria-label="Accounts" title="Accounts"></a>
@@ -412,7 +419,8 @@ body.speaking .spark::after{animation:ripple 1.8s ease-out infinite}
 <style>
 footer{padding-top:clamp(120px,18vh,200px);overflow:hidden}
 footer .links{display:flex;flex-wrap:wrap;gap:10px 34px;justify-content:space-between;align-items:center;padding-top:26px;padding-bottom:26px}
-footer .links nav{display:flex;flex-wrap:wrap;gap:6px 28px}
+footer .links nav{display:flex;flex-wrap:wrap;gap:4px 28px}
+footer .links nav .ml{display:inline-flex;align-items:center;min-height:28px}
 footer .links a:hover,footer .links button:hover{color:var(--ink)}
 .wm{font:400 clamp(120px,31vw,520px)/.78 var(--serif);letter-spacing:-.05em;color:transparent;-webkit-text-stroke:1px rgba(244,244,242,.14);text-align:center;margin:20px 0 -0.12em;white-space:nowrap;user-select:none}
 .wm em{color:rgba(16,68,252,.0);-webkit-text-stroke:1px rgba(111,140,255,.35)}
