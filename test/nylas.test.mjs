@@ -192,3 +192,70 @@ test('privacy page names Nylas and drops Teams', async () => {
   assert.match(html, /Nylas, Inc\./);
   assert.doesNotMatch(html, /Teams chats/);
 });
+
+// ----- Android app -----
+import { createHash, randomBytes } from 'node:crypto';
+const challengeOf = (v) => createHash('sha256').update(v).digest('base64url');
+
+test('the Android app signs in through Chrome and only the app can finish it', async () => {
+  const verifier = randomBytes(32).toString('base64url');
+  const chrome = {};
+  const start = await realFetch(`${local}/auth/google?app=${challengeOf(verifier)}`, { redirect: 'manual' });
+  cookiesFrom(start, chrome);
+  const state = new URL(start.headers.get('location')).searchParams.get('state');
+  const cb = await realFetch(`${local}/auth/google/callback?code=abc&state=${state}`, { redirect: 'manual', headers: { cookie: cookieHeader(chrome) } });
+  cookiesFrom(cb, chrome);
+  const back = cb.headers.get('location');
+  assert.match(back, /^sparkco:\/\/signed-in\?p=google&ticket=/);
+  // Chrome itself stays signed out.
+  const meChrome = await (await realFetch(`${local}/api/me`, { headers: { cookie: cookieHeader(chrome) } })).json();
+  assert.equal(meChrome.accounts.google.connected, false);
+  const ticket = new URL(back).searchParams.get('ticket');
+  const app = {};
+  // A stolen ticket without the app's key is useless.
+  const bad = await post('/auth/app/redeem', { ticket, verifier: randomBytes(32).toString('base64url') }, app);
+  assert.equal(bad.status, 400);
+  const ok = await post('/auth/app/redeem', { ticket, verifier }, app);
+  assert.equal(ok.status, 200);
+  cookiesFrom(ok, app);
+  const me = await (await realFetch(`${local}/api/me`, { headers: { cookie: cookieHeader(app) } })).json();
+  assert.equal(me.accounts.google.connected, true);
+  assert.equal(me.accounts.google.email, 'jeon@gmail.com');
+});
+
+test('a sign-in started without a valid app challenge stays in the browser', async () => {
+  const jar = {};
+  const start = await realFetch(`${local}/auth/google?app=not-a-challenge`, { redirect: 'manual' });
+  cookiesFrom(start, jar);
+  const state = new URL(start.headers.get('location')).searchParams.get('state');
+  const cb = await realFetch(`${local}/auth/google/callback?code=abc&state=${state}`, { redirect: 'manual', headers: { cookie: cookieHeader(jar) } });
+  assert.match(cb.headers.get('location'), /^\/app\?connected=google/);
+});
+
+test('an app sign-in that fails goes back to the app with an error', async () => {
+  const verifier = randomBytes(32).toString('base64url');
+  const jar = {};
+  const start = await realFetch(`${local}/auth/google?app=${challengeOf(verifier)}`, { redirect: 'manual' });
+  cookiesFrom(start, jar);
+  const cb = await realFetch(`${local}/auth/google/callback?error=access_denied`, { redirect: 'manual', headers: { cookie: cookieHeader(jar) } });
+  assert.equal(cb.headers.get('location'), 'sparkco://signed-in?p=google&error=1');
+});
+
+test('phone messages alone are enough for a summary, and old or empty ones are dropped', async () => {
+  const now = Date.now();
+  const phone = [
+    { app: 'KakaoTalk', from: '엄마', conv: '가족', text: '저녁 7시에 집에서 먹자', at: now - 60_000 },
+    { app: 'WhatsApp', from: 'Mina Park', text: 'Can you call me back?', at: now - 3_600_000 },
+    { app: 'LINE', from: 'Old friend', text: 'From three days ago', at: now - 3 * 24 * 3_600_000 },
+    { app: 'SMS', from: 'Bank', text: '   ', at: now - 1000 },
+    'junk', null, { text: 'no time' },
+  ];
+  const r = await post('/api/brief', { tz: 'Asia/Seoul', phone }, {});
+  assert.equal(r.status, 200);
+  assert.match(lastPrompt, /저녁 7시에 집에서 먹자/);
+  assert.match(lastPrompt, /KakaoTalk/);
+  assert.match(lastPrompt, /Can you call me back/);
+  assert.doesNotMatch(lastPrompt, /From three days ago/);
+  const none = await post('/api/brief', { tz: 'UTC', phone: [] }, {});
+  assert.equal(none.status, 401);
+});

@@ -9,7 +9,8 @@ import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
 import crypto from 'node:crypto';
-import { initKey, randomToken, pkceChallenge } from './lib/crypto.js';
+import { initKey, randomToken, pkceChallenge, seal, open } from './lib/crypto.js';
+import { phoneChats } from './lib/phone.js';
 import { getSecure, setSecure, clearSecure } from './lib/cookies.js';
 import { providers, authorizeUrl, exchangeCode, refreshToken, idClaims, revoke } from './lib/providers.js';
 import { readMicrosoft } from './lib/microsoft.js';
@@ -117,6 +118,8 @@ export function createApp(env = process.env, opts = {}) {
     }
     return out;
   }
+  // The Android app's own link scheme, which Chrome hands sign-in tickets back to.
+  const APP_SCHEME = 'sparkco';
   const signedOut = (p) => ({ available: p.enabled, connected: false, name: '', email: '', covers: COVERS[p.id] });
 
   // ----- sign-in -----
@@ -126,7 +129,10 @@ export function createApp(env = process.env, opts = {}) {
     const state = randomToken(24);
     const verifier = randomToken(48);
     const redirectUri = `${BASE}/auth/${p.id}/callback`;
-    setSecure(res, 'spark_oauth', { p: p.id, state, verifier, exp: Date.now() + 10 * 60 * 1000 }, { maxAgeSec: 600, secure: SECURE });
+    // Sign-in started by the Android app: Google refuses sign-in inside apps' built-in browsers,
+    // so the app opens Chrome with a one-time challenge and later proves it holds the matching key.
+    const appChallenge = /^[A-Za-z0-9_-]{43}$/.test(String(req.query.app || '')) ? String(req.query.app) : '';
+    setSecure(res, 'spark_oauth', { p: p.id, state, verifier, app: appChallenge, exp: Date.now() + 10 * 60 * 1000 }, { maxAgeSec: 600, secure: SECURE });
     res.redirect(p.via === 'nylas'
       ? nylasAuthUrl(NYL, { provider: p.id, redirectUri, state })
       : authorizeUrl(p, { redirectUri, state, challenge: pkceChallenge(verifier) }));
@@ -137,29 +143,53 @@ export function createApp(env = process.env, opts = {}) {
     const pending = getSecure(req, 'spark_oauth');
     clearSecure(res, 'spark_oauth', { secure: SECURE });
     if (!p || !p.enabled) return res.redirect('/app');
-    const back = (q) => res.redirect(`/app?${q}=${p.id}#sources`);
+    const toApp = pending?.app || '';
+    const back = (q) => (toApp
+      ? res.redirect(`${APP_SCHEME}://signed-in?p=${p.id}&${q === 'connected' ? '' : 'error=1&'}`.replace(/&$/, ''))
+      : res.redirect(`/app?${q}=${p.id}#sources`));
+    // Save the account: in this browser, or, for the Android app, as a sealed one-time ticket
+    // that only the app (which holds the key for its challenge) can turn into a sign-in.
+    const keep = (account) => {
+      if (!toApp) {
+        setSecure(res, cookieName(p.id), account, { maxAgeSec: ACCOUNT_MAX_AGE, secure: SECURE });
+        return back('connected');
+      }
+      const ticket = seal({ t: 'handoff', p: p.id, a: account, ch: toApp, exp: Date.now() + 3 * 60 * 1000 });
+      return res.redirect(`${APP_SCHEME}://signed-in?p=${p.id}&ticket=${encodeURIComponent(ticket)}`);
+    };
     if (req.query.error || !req.query.code) return back('auth_error');
     if (!pending || pending.p !== p.id || pending.state !== req.query.state || pending.exp < Date.now()) return back('auth_error');
     try {
       if (p.via === 'nylas') {
         const g = await nylasExchange(NYL, { code: String(req.query.code), redirectUri: `${BASE}/auth/${p.id}/callback` });
         if (!g.grantId) return back('auth_error');
-        setSecure(res, cookieName(p.id), { g: g.grantId, name: g.name, email: g.email }, { maxAgeSec: ACCOUNT_MAX_AGE, secure: SECURE });
-        return back('connected');
+        return keep({ g: g.grantId, name: g.name, email: g.email });
       }
       const tokens = await exchangeCode(p, { code: String(req.query.code), redirectUri: `${BASE}/auth/${p.id}/callback`, verifier: pending.verifier });
       if (!tokens.refresh_token) return back('auth_error');
       const claims = idClaims(tokens.id_token);
-      setSecure(res, cookieName(p.id), {
+      return keep({
         rt: tokens.refresh_token,
         name: claims.name || '',
         email: claims.email || claims.preferred_username || '',
-      }, { maxAgeSec: ACCOUNT_MAX_AGE, secure: SECURE });
-      back('connected');
+      });
     } catch (e) {
       console.error(`[auth] ${p.id} sign-in failed:`, e.code || e.message);
       back('auth_error');
     }
+  });
+
+  // The Android app turns a sign-in ticket into a sign-in inside its own view of Spark.
+  app.post('/auth/app/redeem', sameOrigin, limited('redeem', 20), (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    const t = open(String(req.body?.ticket || ''));
+    const verifier = String(req.body?.verifier || '');
+    const p = t && PROV[t.p];
+    if (!t || t.t !== 'handoff' || !p || !p.enabled || !t.a || !verifier || pkceChallenge(verifier) !== t.ch) {
+      return fail(res, 400, 'bad_ticket', 'Sign-in could not be finished. Try again.');
+    }
+    setSecure(res, cookieName(p.id), t.a, { maxAgeSec: ACCOUNT_MAX_AGE, secure: SECURE });
+    res.json({ ok: true, accounts: { ...accountsFor(req), [p.id]: { available: true, connected: true, name: t.a.name || '', email: t.a.email || '', covers: COVERS[p.id] } } });
   });
 
   app.post('/auth/:provider/disconnect', sameOrigin, async (req, res) => {
@@ -237,9 +267,11 @@ export function createApp(env = process.env, opts = {}) {
     const b = req.body || {};
     const accounts = accountsFor(req);
     const wanted = Array.isArray(b.sources) ? b.sources : Object.keys(PROV);
+    const tz = validTz(String(b.tz || 'UTC'));
     return {
       sources: wanted.filter((id) => accounts[id]?.connected),
-      tz: validTz(String(b.tz || 'UTC')),
+      phone: b.phone,
+      tz,
       lang: pickLang(b.lang),
       name: String(b.name || '').slice(0, 40),
     };
@@ -248,10 +280,12 @@ export function createApp(env = process.env, opts = {}) {
   app.post('/api/brief', sameOrigin, limited('brief', 30), async (req, res) => {
     res.set('Cache-Control', 'no-store');
     const r = readRequest(req);
-    if (!r.sources.length) return fail(res, 401, 'no_accounts', 'Connect an account first.');
+    const phone = phoneChats(r.phone, { tz: r.tz, sinceMs: Date.now() - 24 * 3600 * 1000 });
+    if (!r.sources.length && !phone.length) return fail(res, 401, 'no_accounts', 'Connect an account first.');
     let data;
     try {
       ({ data } = await gather(req, res, { ...r, wide: false }));
+      data.chats.push(...phone);
     } catch (e) {
       console.error('[read]', e.status || '', e.message);
       return fail(res, 502, 'read_error', 'Could not read your accounts. Try again.');
@@ -274,10 +308,12 @@ export function createApp(env = process.env, opts = {}) {
     const r = readRequest(req);
     const question = String(req.body?.question || '').trim();
     if (!question) return fail(res, 400, 'empty', 'Ask a question.');
-    if (!r.sources.length) return fail(res, 401, 'no_accounts', 'Connect an account first.');
+    const phone = phoneChats(r.phone, { tz: r.tz, sinceMs: Date.now() - 3 * 24 * 3600 * 1000 });
+    if (!r.sources.length && !phone.length) return fail(res, 401, 'no_accounts', 'Connect an account first.');
     let data;
     try {
       ({ data } = await gather(req, res, { ...r, wide: true }));
+      data.chats.push(...phone);
     } catch (e) {
       console.error('[read]', e.status || '', e.message);
       return fail(res, 502, 'read_error', 'Could not read your accounts. Try again.');

@@ -108,9 +108,50 @@ function dateLine() {
 dateLine(); setInterval(dateLine, 60000);
 const linked = () => SOURCES.filter((s) => S[s.id].state === 'linked');
 const active = () => linked().filter((s) => S[s.id].include);
+
+/* ---------- phone messages (Spark for Android) ---------- */
+// Only the Spark Android app adds window.SparkPhone, and only for Spark's own address.
+// It keeps message notifications on the phone; they are sent only with a summary or question.
+const PHONE = window.SparkPhone || null;
+const phone = { access: false, on: store.get('phoneOn', true), apps: [], count: 0 };
+let phoneSeq = 0;
+const phoneWait = {};
+function phoneCall(cmd, args = {}) {
+  if (!PHONE) return Promise.resolve(null);
+  return new Promise((resolve) => {
+    const id = ++phoneSeq;
+    phoneWait[id] = resolve;
+    PHONE.postMessage(JSON.stringify({ id, cmd, args }));
+    setTimeout(() => { if (phoneWait[id]) { delete phoneWait[id]; resolve(null); } }, 5000);
+  });
+}
+if (PHONE) {
+  PHONE.onmessage = (e) => {
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    if (m.id && phoneWait[m.id]) { phoneWait[m.id](m.result); delete phoneWait[m.id]; }
+    else if (m.event === 'refresh') phoneRefresh();
+  };
+}
+async function phoneRefresh() {
+  const st = await phoneCall('status');
+  if (st) Object.assign(phone, { access: Boolean(st.access), apps: Array.isArray(st.apps) ? st.apps : [], count: Number(st.count) || 0 });
+  renderSources();
+}
+const phoneActive = () => Boolean(PHONE && phone.access && phone.on);
+async function phoneMessages() {
+  if (!phoneActive()) return undefined;
+  const list = await phoneCall('messages');
+  return Array.isArray(list) ? list : undefined;
+}
+function tapPhone() {
+  if (!phone.access) { phoneCall('openAccess'); return; }
+  phone.on = !phone.on;
+  store.set('phoneOn', phone.on);
+  renderSources();
+}
 const greetWord = () => { const h = new Date().getHours(); return h < 5 || h >= 18 ? 'evening.' : h < 12 ? 'morning.' : 'afternoon.'; };
 const GREET_ID = { 'morning.': 'g_m', 'afternoon.': 'g_a', 'evening.': 'g_e' };
-const idleLine = () => T(linked().length ? 'Press the spark. Your assistant will read your day.' : 'Connect your accounts below, then press the spark.');
+const idleLine = () => T(linked().length || phoneActive() ? 'Press the spark. Your assistant will read your day.' : 'Connect your accounts below, then press the spark.');
 
 /* ---------- accounts ---------- */
 function applyAccounts(acc) {
@@ -135,13 +176,19 @@ function renderSources() {
     // Connected accounts get their own Disconnect button, which asks for a second tap first.
     const dc = on ? `<button type="button" class="lnk danger dc" data-dc="${s.id}" aria-label="${esc(s.name)}: ${esc(T('Disconnect'))}">${T('Disconnect')}</button>` : '';
     return `<div class="srcbox">${card}${dc}</div>`;
-  }).join('');
+  }).join('') + (PHONE ? phoneCard() : '');
   const off = SOURCES.filter((s) => S[s.id].state === 'unavailable');
   $('#warn').textContent = off.length === SOURCES.length ? T('Sign-in is not set up on this server yet') : '';
   $('#warn').hidden = !$('#warn').textContent;
   $('#pips').innerHTML = SOURCES.map((s) => `<i class="${S[s.id].state === 'linked' ? 'on' : ''}"></i>`).join('');
   if (!brief) $('#spoken').textContent = idleLine();
   renderAccList();
+}
+function phoneCard() {
+  const label = !phone.access ? T('Allow notification access') : phone.on ? TP('p_phone_n', { n: phone.count }) : T('Paused');
+  const cls = ['src', phone.access ? 'on' : '', phone.access && !phone.on ? 'off' : ''].filter(Boolean).join(' ');
+  const cursor = T(!phone.access ? 'CONNECT' : phone.on ? 'PAUSE' : 'RESUME');
+  return `<div class="srcbox"><button class="${cls}" data-phone="1" data-cursor="${cursor}" aria-label="${esc(T('Phone messages'))}: ${esc(label)}"><b>${esc(T('Phone messages'))}</b><span class="ml st"><i></i>${esc(label)}</span></button></div>`;
 }
 function renderAccList() {
   const box = $('#accList');
@@ -154,13 +201,21 @@ function renderAccList() {
         : `<a class="lnk" href="/auth/${s.id}">${T('Connect')} <span aria-hidden="true">→</span></a>`;
     const sub = st.state === 'linked' ? (st.email || st.name || T('Connected')) : T(s.covers);
     return `<div class="it"><span>${esc(s.name)}<small>${esc(sub)}</small></span>${right}</div>`;
-  }).join('');
+  }).join('') + (PHONE ? phoneSettings() : '');
+}
+function phoneSettings() {
+  const head = `<div class="it"><span>${esc(T('Phone messages'))}<small>${esc(phone.access ? TP('p_phone_n', { n: phone.count }) : T('Allow notification access'))}</small></span>${phone.access
+    ? `<button type="button" class="lnk danger" data-phone-clear>${esc(T('Clear phone messages'))}</button>`
+    : `<button type="button" class="lnk" data-phone-access>${esc(T('Allow notification access'))}</button>`}</div>`;
+  const apps = phone.access ? phone.apps.map((a) => `<label class="it"><span>${esc(a.name)}</span><input class="tg" type="checkbox" data-phone-app="${esc(a.id)}" ${a.on ? 'checked' : ''}></label>`).join('') : '';
+  return head + apps;
 }
 // Who wrote the latest summary or answer: an AI service, or the built-in assistant.
 function showBy(name) {
   const by = $('#aiBy');
   if (by) by.textContent = name ? TP('p_ai_by', { name }) : T('Built-in assistant');
 }
+if (PHONE) { phoneRefresh(); document.addEventListener('visibilitychange', () => { if (!document.hidden) phoneRefresh(); }); }
 async function loadMe() {
   try {
     const j = await api('/api/me');
@@ -265,13 +320,13 @@ async function runBrief() {
   if (busy) { if (ctl) ctl.abort(); return; }
   help(null);
   const src = active();
-  if (!src.length) { help(T(linked().length ? 'Turn on at least one account below.' : 'Connect an account first.')); go('#sources'); return; }
+  if (!src.length && !phoneActive()) { help(T(linked().length ? 'Turn on at least one account below.' : 'Connect an account first.')); go('#sources'); return; }
   if (!aiReady) { help(T('The AI service is not set up on this server yet.')); return; }
   busy = true; setState(T('Reading your day'), 'thinking'); $('#goB').setAttribute('aria-label', T('Stop'));
   ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), 120000);
   try {
-    const j = await api('/api/brief', { tz, lang: prefs.lang, name: prefs.name, sources: src.map((s) => s.id) }, ctl.signal);
+    const j = await api('/api/brief', { tz, lang: prefs.lang, name: prefs.name, sources: src.map((s) => s.id), phone: await phoneMessages() }, ctl.signal);
     if (j.accounts) applyAccounts(j.accounts);
     render(j.brief);
     if ('by' in j) showBy(j.by);
@@ -297,10 +352,10 @@ async function ask(q) {
   addMsg('you', q);
   const el = addMsg('ai', '…');
   const src = active();
-  if (!src.length) { el.textContent = T('Connect an account below and I can read your day for you.'); return; }
+  if (!src.length && !phoneActive()) { el.textContent = T('Connect an account below and I can read your day for you.'); return; }
   chat.push({ role: 'user', content: q });
   try {
-    const j = await api('/api/ask', { question: q, history: chat.slice(-9, -1), brief, tz, lang: prefs.lang, name: prefs.name, sources: src.map((s) => s.id) });
+    const j = await api('/api/ask', { question: q, history: chat.slice(-9, -1), brief, tz, lang: prefs.lang, name: prefs.name, sources: src.map((s) => s.id), phone: await phoneMessages() });
     if (j.accounts) applyAccounts(j.accounts);
     el.textContent = j.answer || '…';
     if ('by' in j) showBy(j.by);
@@ -359,6 +414,7 @@ mic.addEventListener('click', () => {
 /* ---------- events ---------- */
 $('#goB').addEventListener('click', runBrief);
 $('#srcs').addEventListener('click', (e) => {
+  if (e.target.closest('button[data-phone]')) { tapPhone(); return; }
   const d = e.target.closest('button[data-dc]');
   if (d) { armDisconnect(d); return; }
   const b = e.target.closest('button[data-c]');
@@ -425,6 +481,12 @@ sheet.addEventListener('click', (e) => {
   if (e.target === sheet) closeSheet();
   const d = e.target.closest('button[data-dc]');
   if (d) armDisconnect(d);
+  if (e.target.closest('button[data-phone-access]')) phoneCall('openAccess');
+  if (e.target.closest('button[data-phone-clear]')) phoneCall('clear').then(() => { help(T('Phone messages cleared')); phoneRefresh(); });
+});
+sheet.addEventListener('change', (e) => {
+  const t = e.target.closest('input[data-phone-app]');
+  if (t) phoneCall('setApp', { id: t.dataset.phoneApp, on: t.checked }).then(phoneRefresh);
 });
 $('#nameI').addEventListener('input', () => { clearTimeout(nameT); nameT = setTimeout(() => { setPref('name', $('#nameI').value.trim()); if (!brief) render(null); }, 350); });
 $('#autoC').addEventListener('change', (e) => setPref('auto', e.target.checked));
@@ -508,7 +570,7 @@ if (!reduce && matchMedia('(hover:hover) and (pointer:fine)').matches) {
 
 /* ---------- start on open ---------- */
 function maybeAuto() {
-  if (!prefs.autoBrief || busy || !aiReady || !active().length) return;
+  if (!prefs.autoBrief || busy || !aiReady || (!active().length && !phoneActive())) return;
   const last = Number(store.get('lastAuto', 0)) || 0;
   if (Date.now() - last < 30 * 60 * 1000) return;
   store.set('lastAuto', Date.now());
