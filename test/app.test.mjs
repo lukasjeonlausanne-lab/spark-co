@@ -272,7 +272,7 @@ test('the IT page lists the read-only permissions in English and Korean', async 
     const res = await realFetch(`http://127.0.0.1:${server.address().port}/it`);
     const html = await res.text();
     assert.equal(res.status, 200, html.slice(0, 300));
-    for (const s of ['Mail.Read', 'Calendars.Read', 'gmail.readonly', 'calendar.readonly', 'IT 담당자용 안내', 'mailto:hello@spark.example']) assert.ok(html.includes(s), s);
+    for (const s of ['Mail.Read', 'Calendars.Read', 'gmail.readonly', 'calendar.events.readonly', 'IT 담당자용 안내', 'mailto:hello@spark.example']) assert.ok(html.includes(s), s);
     assert.ok(!/\{\{\w+\}\}/.test(html), 'no placeholders left');
     assert.ok(!/Mail\.ReadWrite|gmail\.modify|Mail\.Send/.test(html));
   } finally { server.close(); }
@@ -423,7 +423,7 @@ test('direct sign-in: personal Outlook accounts allowed, Teams off unless asked 
   assert.match(p.microsoft.authUrl, /login\.microsoftonline\.com\/common\//);
   assert.doesNotMatch(p.microsoft.scope, /Chat\.Read/);
   assert.match(p.microsoft.scope, /Mail\.Read Calendars\.Read/);
-  assert.doesNotMatch(p.microsoft.scope + p.google.scope, /ReadWrite|Send|gmail\.modify|auth\/calendar(?!\.readonly)/);
+  assert.doesNotMatch(p.microsoft.scope + p.google.scope, /ReadWrite|Send|gmail\.modify|auth\/calendar(?!\.events\.readonly)/);
   assert.equal(nylasConfig({ NYLAS_API_KEY: 'k', NYLAS_CLIENT_ID: 'c' }).enabled, true);
   assert.equal(nylasConfig({ NYLAS_API_KEY: 'k', NYLAS_CLIENT_ID: 'c', SIGN_IN: 'direct' }).enabled, false);
 });

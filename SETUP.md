@@ -90,7 +90,7 @@ Teams chats only work with work or school accounts, not personal Microsoft accou
 2. **APIs & Services** → enable the **Gmail API** and the **Google Calendar API**.
 3. **OAuth consent screen:**
    - Type **External**.
-   - Add the scopes `gmail.readonly` and `calendar.readonly`.
+   - Add the scopes `gmail.readonly` and `calendar.events.readonly`.
    - Add your Privacy page (`https://YOUR-SITE/privacy`) and Terms page.
 4. **Credentials** → **Create OAuth client ID** → type **Web application**. Add the redirect URI `https://YOUR-SITE/auth/google/callback`, plus the `localhost` version.
 5. Keep the client ID and secret for Step 5.
