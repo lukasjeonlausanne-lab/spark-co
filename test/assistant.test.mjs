@@ -66,8 +66,20 @@ function cookiesFrom(res, jar = {}) {
   return jar;
 }
 const cookieHeader = (jar) => Object.entries(jar).map(([k, v]) => `${k}=${v}`).join('; ');
+// Spark needs a Spark account: make one (once per cookie jar) before connecting mail accounts.
+let accountN = 0;
+async function sparkAccount(host, jar, origin) {
+  if (jar['spark_user.0']) return jar;
+  const r = await realFetch(host + '/api/account/signup', {
+    method: 'POST', headers: { 'content-type': 'application/json', origin },
+    body: JSON.stringify({ email: `tester${++accountN}@example.com`, key: 'k'.repeat(43) }),
+  });
+  assert.equal(r.status, 201);
+  return cookiesFrom(r, jar);
+}
 async function connected(host) {
   const jar = {};
+  await sparkAccount(host, jar, base.BASE_URL);
   const s = await realFetch(`${host}/auth/microsoft`, { redirect: 'manual' });
   cookiesFrom(s, jar);
   const state = new URL(s.headers.get('location')).searchParams.get('state');

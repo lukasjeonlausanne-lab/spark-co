@@ -211,6 +211,10 @@ if (PHONE) { phoneRefresh(); document.addEventListener('visibilitychange', () =>
 async function loadMe() {
   try {
     const j = await api('/api/me');
+    // Spark needs a Spark account. (If the account store can't be reached, carry on with this
+    // device's own sign-ins rather than sending people away.)
+    if (!j.user && !j.accountsDown) { location.replace('/login'); return; }
+    if (j.user) adoptAccount(j.user);
     aiReady = j.ai !== false;
     showBy(j.ai_service);
     applyAccounts(j.accounts);
@@ -328,6 +332,7 @@ async function runBrief() {
     if (prefs.auto) speak(j.brief.spoken);
   } catch (e) {
     if (e.name === 'AbortError') setState('');
+    else if (e.code === 'signed_out') location.replace('/login');
     else if (e.code === 'no_accounts') { help(T('Connect an account first.')); loadMe(); }
     else setState(T(e.message || 'Try again'));
   } finally {
@@ -355,6 +360,7 @@ async function ask(q) {
     if (prefs.auto) speak(j.answer);
   } catch (e) {
     chat.pop();
+    if (e.code === 'signed_out') { location.replace('/login'); return; }
     el.textContent = T(e.message || 'Please try again.');
   }
 }
@@ -471,6 +477,8 @@ function paintSeg(id, attr, val) { for (const b of document.querySelectorAll(`#$
 function paintSettings() {
   $('#nameI').value = prefs.name; $('#autoC').checked = Boolean(prefs.auto); $('#autoB').checked = Boolean(prefs.autoBrief);
   paintSeg('rateSeg', 'r', prefs.rate);
+  paintSeg('themeSeg', 't', window.SparkTheme ? SparkTheme.get() : 'dark');
+  renderAccount();
   $('#gVoice').hidden = !canSpeak;
   fillVoices(); renderAccList();
 }
@@ -484,9 +492,101 @@ sheet.addEventListener('click', (e) => {
   const d = e.target.closest('button[data-dc]');
   if (d) armDisconnect(d);
 });
-$('#nameI').addEventListener('input', () => { clearTimeout(nameT); nameT = setTimeout(() => { setPref('name', $('#nameI').value.trim()); if (!brief) render(null); }, 350); });
+$('#nameI').addEventListener('input', () => { clearTimeout(nameT); nameT = setTimeout(() => { setPref('name', $('#nameI').value.trim()); saveProfile({ name: prefs.name }); if (!brief) render(null); }, 350); });
 $('#autoC').addEventListener('change', (e) => setPref('auto', e.target.checked));
 $('#autoB').addEventListener('change', (e) => setPref('autoBrief', e.target.checked));
+
+/* ---------- Spark account ---------- */
+let me = null;
+// Keep the account in step: name, theme and language follow the person to other devices.
+function saveProfile(body, keepalive = false) {
+  if (!me) return;
+  fetch('/api/account/profile', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin', keepalive }).catch(() => { /* saved next time */ });
+}
+const hasLocal = (k) => { try { return localStorage.getItem('spark.' + k) !== null; } catch { return true; } };
+function adoptAccount(user) {
+  me = user;
+  const s = user.settings || {};
+  // A device that hasn't chosen yet takes the account's choices.
+  if (s.theme && !hasLocal('theme') && window.SparkTheme) SparkTheme.set(s.theme, { quiet: true, animate: false });
+  if (user.name && !prefs.name) { prefs.name = user.name; store.set('name', user.name); if (!brief) render(null); }
+  renderAccount();
+}
+function renderAccount() {
+  if (!me) { $('#gAcct').hidden = true; return; }
+  $('#gAcct').hidden = false;
+  $('#acctName').firstChild.textContent = me.name || me.email;
+  $('#acctEmail').textContent = me.name ? me.email : '';
+  for (const i of document.querySelectorAll('#gAcct input[name=user]')) i.value = me.email;
+}
+document.addEventListener('sparkthemechoice', (e) => saveProfile({ settings: { theme: e.detail.mode } }));
+document.addEventListener('sparktheme', () => paintSeg('themeSeg', 't', window.SparkTheme ? SparkTheme.get() : 'dark'));
+$('#themeSeg').addEventListener('click', (e) => { const b = e.target.closest('button[data-t]'); if (b && window.SparkTheme) { SparkTheme.set(b.dataset.t); saved(); } });
+// Changing the language reloads the page, so this is sent with keepalive.
+document.addEventListener('change', (e) => { if (e.target.matches('select[data-lang-select]')) saveProfile({ settings: { lang: e.target.value } }, true); }, true);
+
+function forgetDevice() {
+  // The next person on this device starts clean.
+  for (const k of ['name', 'include', 'lastAuto']) { try { localStorage.removeItem('spark.' + k); } catch { /* none */ } }
+}
+$('#logoutB').addEventListener('click', async () => {
+  $('#logoutB').disabled = true;
+  try { await api('/api/account/logout', {}); } catch { /* signed out here anyway */ }
+  forgetDevice();
+  location.replace('/login');
+});
+function toggleSub(btn, form) {
+  const open = form.hidden;
+  form.hidden = !open;
+  btn.setAttribute('aria-expanded', String(open));
+  form.querySelector('.msg').textContent = '';
+  if (open) form.querySelector('input.t').focus();
+}
+$('#pwB').addEventListener('click', () => toggleSub($('#pwB'), $('#pwForm')));
+$('#delB').addEventListener('click', () => toggleSub($('#delB'), $('#delForm')));
+const ACCOUNT_ERRORS = { wrong: 'Wrong password.', locked: 'Too many tries. Try again in 15 minutes.', bad_key: 'Use at least 8 characters.', rate_limited: 'Too many requests. Try again later.' };
+const accountError = (e) => T(ACCOUNT_ERRORS[e.code] || (e.code === 'accounts_down' ? 'Could not reach your Spark account. Try again.' : 'Something went wrong. Try again.'));
+function formBusy(form, on) { form.querySelector('.sb').disabled = on; form.querySelectorAll('input').forEach((i) => { i.readOnly = on; }); }
+$('#pwForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target, msg = f.querySelector('.msg');
+  msg.classList.remove('ok');
+  if (!f.cur.value) { f.cur.focus(); return; }
+  if (f.pw.value.length < SparkKey.MIN) { msg.textContent = T('Use at least 8 characters.'); f.pw.focus(); return; }
+  formBusy(f, true); msg.textContent = '';
+  try {
+    const [key, newKey] = await Promise.all([SparkKey.derive(me.email, f.cur.value), SparkKey.derive(me.email, f.pw.value)]);
+    await api('/api/account/password', { key, newKey });
+    f.reset(); renderAccount();
+    msg.classList.add('ok'); msg.textContent = T('Password changed. Other devices were signed out.');
+  } catch (err) {
+    if (err.code === 'signed_out') { location.replace('/login'); return; }
+    msg.textContent = accountError(err);
+  } finally { formBusy(f, false); }
+});
+// Deleting asks for the password and then a second tap.
+let delArmed = 0;
+$('#delForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.target, msg = f.querySelector('.msg'), label = f.querySelector('.sb span:last-child');
+  if (!f.cur.value) { f.cur.focus(); return; }
+  if (Date.now() - delArmed > 4000) {
+    delArmed = Date.now(); label.textContent = T('Tap again to delete');
+    setTimeout(() => { if (Date.now() - delArmed >= 4000) label.textContent = T('Delete account'); }, 4100);
+    return;
+  }
+  delArmed = 0; label.textContent = T('Delete account');
+  formBusy(f, true); msg.textContent = '';
+  try {
+    const key = await SparkKey.derive(me.email, f.cur.value);
+    await api('/api/account/delete', { key });
+    forgetDevice();
+    location.replace('/login');
+  } catch (err) {
+    msg.textContent = accountError(err);
+    formBusy(f, false);
+  }
+});
 
 /* ---------- install as an app ---------- */
 // Chrome, Edge and Android offer an install button; on iPhone and iPad, Safari's Share menu does it.

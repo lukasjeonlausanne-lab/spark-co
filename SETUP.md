@@ -138,10 +138,12 @@ Any other Node.js host works too: run `npm ci --omit=dev` and `npm start`, and s
 | Address | What it does |
 |---|---|
 | `/` | The landing page |
-| `/app` | The assistant itself |
+| `/login` | Sign in, create a Spark account, or reset a forgotten password with the recovery code |
+| `/app` | The assistant itself (sends signed-out visitors to `/login`) |
+| `/api/account/…` | `signup`, `login`, `logout`, `recover`, `password`, `profile` (name, theme, language), `delete` |
 | `/auth/microsoft`, `/auth/google` | Sign in (OAuth with PKCE). The refresh token is sealed with AES-256-GCM into an HttpOnly cookie |
 | `/auth/<provider>/disconnect` | Clears the cookie; for Google, also revokes access |
-| `/api/me` | Which accounts this browser has connected |
+| `/api/me` | The signed-in Spark account and its connected accounts (it also brings this browser's sign-in cookies in step with the account) |
 | `/api/brief` | Reads the last 24 hours of mail and chats plus today's calendar, then writes the summary (with AI if set, otherwise the built-in assistant) |
 | `/api/ask` | Answers a question from the last 3 days of mail and chats plus the next 7 days of calendar |
 | `/privacy`, `/terms` | Legal pages, filled in with `COMPANY_NAME` and `CONTACT_EMAIL` |
@@ -153,6 +155,15 @@ Any other Node.js host works too: run `npm ci --omit=dev` and `npm start`, and s
 - Requests from other sites are rejected.
 - Strict security headers (CSP), and rate limits on the AI endpoints.
 - Email text is treated as data. The AI has no tools, so it cannot act on instructions hidden in an email.
+
+**Spark accounts:** each person makes a Spark account (email and password) and then connects Google or Microsoft. The connected accounts are kept with the Spark account, so signing in on another phone or computer brings them along; disconnecting on one device disconnects everywhere. Accounts are kept in a Cloudflare Durable Object with SQLite storage (`lib/accounts.js`, `lib/accounts-do.js`), which the free plan includes (5 GB) and which `wrangler deploy` creates by itself from the `migrations` entry in `wrangler.jsonc`. Without that binding (on your own computer, in tests) accounts are kept in memory and vanish when the server stops.
+- The password never leaves the person's device: `public/account.js` stretches it with PBKDF2-SHA256 (600,000 rounds, salted with the email) and the server keeps a salted SHA-256 of the result. Doing the slow part on the device keeps each sign-in well under the free plan's 10 ms CPU limit.
+- Eight wrong passwords in a row pause that account's sign-ins for 15 minutes.
+- There is no email service, so there are no reset emails: a recovery code is shown once when the account is made (and a new one after each reset). Changing the password, or resetting it, signs out every other device.
+- The links to connected accounts are sealed with the same key as the cookies (from `SESSION_SECRET`, or from `NYLAS_API_KEY` when that is not set). If that key changes, accounts stay but each person connects Google or Microsoft again.
+- Deleting a Spark account (Settings → Spark account) also removes Spark's access to the connected mail accounts.
+
+**Light and dark:** `public/theme.js` (loaded in each page's `<head>`, so there is no flash) sets `data-theme` on the page from the saved choice: Dark (the default), Light or Auto (follows the device). The light colours are in `public/theme.css`. The sun/moon button on every page switches; Settings → Appearance has all three. When signed in, the choice is saved with the Spark account. Spark for Android 1.2 also colours the phone's status bar to match.
 
 **Language:** the site speaks 32 languages: English, Korean, Japanese, Simplified and Traditional Chinese, Spanish, French, German, Portuguese, Italian, Dutch, Russian, Arabic, Hindi, Bengali, Indonesian, Malay, Vietnamese, Thai, Turkish, Polish, Ukrainian, Swedish, Norwegian, Danish, Finnish, Greek, Czech, Hungarian, Romanian, Hebrew and Persian. On Cloudflare, `worker.js` passes the visitor's country to the page (cookie `spark_country`), and `public/i18n.js` picks that country's language. Where a country has several (Switzerland, Canada, India…), the browser's language decides if it is one of them. Without a country (for example on another host) it follows the browser language, and anything else falls back to English. Arabic, Hebrew and Persian are shown right to left, and each script gets its own Noto font. People can switch with the language menu on the landing page or in Spark's Settings, and the choice is remembered. Spark's spoken and written summaries follow the same setting. The Privacy and Terms pages stay in English.
 
@@ -171,6 +182,11 @@ lib/google.js        reads Gmail and Google Calendar
 lib/ai.js            AI summary and answers (Azure OpenAI or GitHub Models)
 lib/local.js         built-in assistant, used when no AI is set or it fails
 lib/crypto.js        cookie encryption
+lib/accounts.js      Spark accounts: sign-up, sign-in, recovery codes, password changes
+lib/accounts-do.js   the Cloudflare Durable Object that keeps the accounts
+public/login.html    sign-in, create account and forgot password (with login.js)
+public/account.js    stretches passwords on the device before they are sent
+public/theme.js      light and dark (with theme.css)
 public/i18n.js       English text, language detection, fonts and right-to-left
 public/lang/         the other 31 languages, one JSON file each
 lib/langs.js         the language list the server accepts
@@ -217,7 +233,9 @@ gradle assembleRelease                      # signed build, needs the key below
 | Sign-in fails for everyone | The `NYLAS_API_KEY` secret is missing or was changed | Cloudflare → Worker → Settings → Variables and Secrets. Create a new key in Nylas (API keys) if needed. |
 | Sign-in fails after changing the address | Nylas doesn’t know the new address | Nylas → Hosted authentication → Callback URIs: add `https://NEW-ADDRESS/auth/google/callback` and `/auth/microsoft/callback`. Also update `SITE_URL` in `wrangler.jsonc`. |
 | A new person can’t connect | The free Nylas plan holds 5 accounts in total | Ask people who stopped using Spark to press Disconnect (it frees the slot), or delete old entries in Nylas → Grants. More accounts need a paid Nylas plan. |
-| Everyone was signed out at once | The Nylas key changed; the cookie key comes from it | People sign in again. To avoid this, add a `SESSION_SECRET` secret (any 48+ random characters) before changing keys. |
+| Everyone was signed out at once | The Nylas key changed; the cookie key comes from it | People sign in again and connect Google or Microsoft again (their Spark accounts are kept). To avoid this, add a `SESSION_SECRET` secret (any 48+ random characters) before changing keys. |
+| Someone forgot their password and lost the recovery code | There is no other way back in, by design | They make a new Spark account. The old one can be found and deleted in Cloudflare → Durable Objects → Accounts if needed. |
+| “Could not reach your Spark account” | The account store (Durable Object) is unreachable, or its free daily allowance is used up | It usually passes; the free allowance resets at 00:00 UTC. People already signed in keep working with their own cookies meanwhile. |
 | One person is asked to sign in again | Sign-ins last 90 days, or they removed access | Connect again. |
 | About shows “Built-in assistant” | The free AI allowance (10,000 neurons a day) is used up, or the AI failed | It resets at 00:00 UTC (09:00 in Korea). Open `/healthz?deep=1`: if `main` is false for days, set a `WORKERS_AI_MODEL` variable to a current Workers AI model. |
 | Error 1102 “Worker exceeded resource limits” | The free plan’s CPU limit per request | Upgrade to Workers Paid ($5 a month), which raises the limit. |

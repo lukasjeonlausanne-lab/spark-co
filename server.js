@@ -1,7 +1,9 @@
 // Spark & Co web server.
-// Serves the site, handles Microsoft and Google sign-in (directly, or through
-// Nylas when NYLAS_API_KEY is set), reads each person's data on request and asks Azure OpenAI for a summary. There is no database:
-// sign-in lives in an encrypted cookie in the person's own browser.
+// Serves the site and Spark accounts (email and password, see lib/accounts.js), handles Microsoft
+// and Google sign-in (directly, or through Nylas when NYLAS_API_KEY is set), reads each person's
+// mail and calendar on request and asks an AI for a summary. Mail, calendars and summaries are
+// never stored: an account keeps only the person's name, email, password check, sealed links to
+// their connected accounts and a few settings.
 import express from 'express';
 import helmet from 'helmet';
 import { readFile } from 'node:fs/promises';
@@ -21,6 +23,7 @@ import { localSummary, localAnswer } from './lib/local.js';
 import { validTz, dayRange } from './lib/time.js';
 import { pickLang } from './lib/langs.js';
 import { allow } from './lib/limits.js';
+import { AccountBook, memoryStorage, durableBook, normEmail } from './lib/accounts.js';
 
 // On Cloudflare Workers there are no project files on disk: the worker passes
 // the page templates in, and Cloudflare serves public/ itself.
@@ -28,6 +31,8 @@ let DIR = '.';
 try { DIR = path.dirname(fileURLToPath(import.meta.url)); } catch { /* not on disk */ }
 const ACCOUNT_MAX_AGE = 60 * 60 * 24 * 90; // 90 days
 const cookieName = (id) => `spark_${id}`;
+const USER_COOKIE = 'spark_user'; // the Spark account this browser is signed in to
+const SHORT_SESSION_MS = 24 * 60 * 60 * 1000; // "Keep me signed in" off: until the browser closes, at most a day
 
 export function createApp(env = process.env, opts = {}) {
   let secret = env.SESSION_SECRET;
@@ -59,6 +64,8 @@ export function createApp(env = process.env, opts = {}) {
     google: 'Gmail · Calendar',
   };
   const AI = aiConfig(env);
+  // Spark accounts: in the Cloudflare Durable Object when the binding is there, otherwise in memory.
+  const BOOK = opts.book || (env.ACCOUNTS ? durableBook(env.ACCOUNTS) : new AccountBook(memoryStorage()));
   const COMPANY = env.COMPANY_NAME || 'Spark & Co';
   const CONTACT = env.CONTACT_EMAIL || '';
   // On Hugging Face Spaces the site is also shown inside huggingface.co, so allow that frame.
@@ -102,22 +109,165 @@ export function createApp(env = process.env, opts = {}) {
   };
   const fail = (res, status, error, message) => res.status(status).json({ error, message });
 
-  // A saved sign-in only counts if it matches how sign-in works right now.
-  function savedAccount(req, p) {
+  // A saved sign-in only counts if it matches how sign-in works right now. grants, when given,
+  // are the connected accounts kept with the Spark account instead of this browser's cookies.
+  function savedAccount(req, p, grants) {
     if (!p.enabled) return null;
-    const c = getSecure(req, cookieName(p.id));
+    const c = grants ? grants[p.id] : getSecure(req, cookieName(p.id));
     if (!c) return null;
     return (p.via === 'nylas' ? c.g : c.rt) ? c : null;
   }
 
-  function accountsFor(req) {
+  function accountsFor(req, grants) {
     const out = {};
     for (const p of Object.values(PROV)) {
-      const c = savedAccount(req, p);
+      const c = savedAccount(req, p, grants);
       out[p.id] = { available: p.enabled, connected: Boolean(c), name: c?.name || '', email: c?.email || '', covers: COVERS[p.id] };
     }
     return out;
   }
+  // ----- Spark accounts -----
+  // The session cookie holds the account id and its session version; a password change raises the
+  // version, which signs out other devices the next time they load Spark.
+  function session(req) {
+    const s = getSecure(req, USER_COOKIE);
+    return s && typeof s.u === 'string' && Number.isInteger(s.sv) ? s : null;
+  }
+  const cookieAge = (keep) => (keep ? ACCOUNT_MAX_AGE : null);
+  function startSession(res, user, keep) {
+    const exp = Date.now() + (keep ? ACCOUNT_MAX_AGE * 1000 : SHORT_SESSION_MS);
+    setSecure(res, USER_COOKIE, { u: user.id, sv: user.sv, k: keep ? 1 : 0, exp }, { maxAgeSec: cookieAge(keep), secure: SECURE });
+  }
+  // Signing out also removes this browser's connected-account cookies, so the next person to use
+  // it can't read the mail.
+  function endSession(res) {
+    clearSecure(res, USER_COOKIE, { secure: SECURE });
+    for (const id of Object.keys(PROV)) clearSecure(res, cookieName(id), { secure: SECURE });
+  }
+  const grantsOf = (user) => (user?.grants && open(user.grants)) || {};
+  // Make this browser's connected-account cookies match the account's.
+  function syncCookies(req, res, grants, keep) {
+    for (const p of Object.values(PROV)) {
+      const want = grants[p.id];
+      const have = getSecure(req, cookieName(p.id));
+      if (want) {
+        if (!have || JSON.stringify(have) !== JSON.stringify(want)) setSecure(res, cookieName(p.id), want, { maxAgeSec: cookieAge(keep), secure: SECURE });
+      } else if (have) clearSecure(res, cookieName(p.id), { secure: SECURE });
+    }
+  }
+  // Change the connected accounts kept with the signed-in Spark account, if there is one.
+  async function updateGrants(req, change) {
+    const s = session(req);
+    if (!s) return;
+    try {
+      const r = await BOOK.user({ id: s.u, sv: s.sv });
+      if (!r.user) return;
+      const g = grantsOf(r.user);
+      change(g);
+      await BOOK.setGrants({ id: s.u, grants: Object.keys(g).length ? seal(g) : '' });
+    } catch (e) {
+      console.error('[accounts] could not update connected accounts:', e.message);
+    }
+  }
+  const userView = (u) => ({ name: u.name, email: u.email, settings: u.settings || {}, created: u.created });
+  const ACCOUNT_ERRORS = {
+    bad_email: [400, 'Enter a valid email address.'],
+    bad_key: [400, 'Use at least 8 characters.'],
+    email_taken: [409, 'An account with this email already exists.'],
+    wrong: [401, 'Email or password is wrong.'],
+    locked: [429, 'Too many tries. Try again in 15 minutes.'],
+    gone: [401, 'Sign in to Spark again.'],
+    signed_out: [401, 'Sign in to Spark again.'],
+  };
+  const accountFail = (res, code) => {
+    const [status, message] = ACCOUNT_ERRORS[code] || [400, 'Something went wrong. Try again.'];
+    return fail(res, status, code, message);
+  };
+  // Calls to the account store, with an outage reported as such rather than as a wrong password.
+  const account = (fn) => async (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try { await fn(req, res); } catch (e) {
+      console.error('[accounts]', e.message);
+      if (!res.headersSent) fail(res, 503, 'accounts_down', 'Could not reach your Spark account. Try again.');
+    }
+  };
+  const field = (v, max) => String(v ?? '').slice(0, max);
+  const needUser = (req, res, next) => (session(req) ? next() : fail(res, 401, 'signed_out', 'Sign in to Spark first.'));
+
+  app.post('/api/account/signup', sameOrigin, limited('account', 40), account(async (req, res) => {
+    const b = req.body || {};
+    const r = await BOOK.signup({ email: field(b.email, 254), name: field(b.name, 40), key: field(b.key, 64) });
+    if (r.error) return accountFail(res, r.error);
+    // Mail accounts connected in this browser before accounts existed come along.
+    const here = {};
+    for (const p of Object.values(PROV)) { const c = savedAccount(req, p); if (c) here[p.id] = c; }
+    if (Object.keys(here).length) await BOOK.setGrants({ id: r.user.id, grants: seal(here) });
+    const keep = b.keep !== false;
+    startSession(res, r.user, keep);
+    syncCookies(req, res, here, keep);
+    res.status(201).json({ user: userView(r.user), code: r.code, accounts: accountsFor(req, here) });
+  }));
+
+  app.post('/api/account/login', sameOrigin, limited('account', 40), account(async (req, res) => {
+    const b = req.body || {};
+    const r = await BOOK.login({ email: field(b.email, 254), key: field(b.key, 64) });
+    if (r.error) return accountFail(res, r.error);
+    const keep = b.keep !== false;
+    const g = grantsOf(r.user);
+    startSession(res, r.user, keep);
+    syncCookies(req, res, g, keep);
+    res.json({ user: userView(r.user), accounts: accountsFor(req, g) });
+  }));
+
+  app.post('/api/account/recover', sameOrigin, limited('account', 40), account(async (req, res) => {
+    const b = req.body || {};
+    const r = await BOOK.recover({ email: field(b.email, 254), code: field(b.code, 40), key: field(b.key, 64) });
+    if (r.error) return accountFail(res, r.error);
+    const keep = b.keep !== false;
+    const g = grantsOf(r.user);
+    startSession(res, r.user, keep);
+    syncCookies(req, res, g, keep);
+    res.json({ user: userView(r.user), code: r.code, accounts: accountsFor(req, g) });
+  }));
+
+  app.post('/api/account/logout', sameOrigin, (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    endSession(res);
+    res.json({ ok: true });
+  });
+
+  app.post('/api/account/profile', sameOrigin, needUser, limited('profile', 120), account(async (req, res) => {
+    const s = session(req);
+    const b = req.body || {};
+    const r = await BOOK.setProfile({ id: s.u, name: b.name === undefined ? undefined : field(b.name, 40), settings: b.settings });
+    if (r.error) { endSession(res); return accountFail(res, r.error); }
+    res.json({ user: userView(r.user) });
+  }));
+
+  app.post('/api/account/password', sameOrigin, needUser, limited('account', 40), account(async (req, res) => {
+    const s = session(req);
+    const r = await BOOK.password({ id: s.u, key: field(req.body?.key, 64), newKey: field(req.body?.newKey, 64) });
+    if (r.error) return accountFail(res, r.error);
+    startSession(res, r.user, Boolean(s.k)); // this device stays signed in; others are signed out
+    res.json({ ok: true, user: userView(r.user) });
+  }));
+
+  app.post('/api/account/delete', sameOrigin, needUser, limited('account', 40), account(async (req, res) => {
+    const s = session(req);
+    const r = await BOOK.remove({ id: s.u, key: field(req.body?.key, 64) });
+    if (r.error) return accountFail(res, r.error);
+    // Also end Spark's access to the mail accounts that were connected.
+    const g = open(r.grants) || {};
+    await Promise.all(Object.entries(g).map(async ([id, c]) => {
+      try {
+        if (c?.g && NYL.enabled) await nylasDelete(NYL, c.g);
+        else if (c?.rt && PROV[id]) await revoke(PROV[id], c.rt);
+      } catch (e) { console.error('[accounts] could not remove access on delete:', e.message); }
+    }));
+    endSession(res);
+    res.json({ ok: true });
+  }));
+
   // The Android app's own link scheme, which Chrome hands sign-in tickets back to.
   const APP_SCHEME = 'sparkco';
   const signedOut = (p) => ({ available: p.enabled, connected: false, name: '', email: '', covers: COVERS[p.id] });
@@ -149,9 +299,10 @@ export function createApp(env = process.env, opts = {}) {
       : res.redirect(`/app?${q}=${p.id}#sources`));
     // Save the account: in this browser, or, for the Android app, as a sealed one-time ticket
     // that only the app (which holds the key for its challenge) can turn into a sign-in.
-    const keep = (account) => {
+    const keep = async (account) => {
       if (!toApp) {
-        setSecure(res, cookieName(p.id), account, { maxAgeSec: ACCOUNT_MAX_AGE, secure: SECURE });
+        setSecure(res, cookieName(p.id), account, { maxAgeSec: cookieAge(session(req)?.k !== 0), secure: SECURE });
+        await updateGrants(req, (g) => { g[p.id] = account; });
         return back('connected');
       }
       const ticket = seal({ t: 'handoff', p: p.id, a: account, ch: toApp, exp: Date.now() + 3 * 60 * 1000 });
@@ -180,7 +331,7 @@ export function createApp(env = process.env, opts = {}) {
   });
 
   // The Android app turns a sign-in ticket into a sign-in inside its own view of Spark.
-  app.post('/auth/app/redeem', sameOrigin, limited('redeem', 20), (req, res) => {
+  app.post('/auth/app/redeem', sameOrigin, limited('redeem', 20), async (req, res) => {
     res.set('Cache-Control', 'no-store');
     const t = open(String(req.body?.ticket || ''));
     const verifier = String(req.body?.verifier || '');
@@ -189,6 +340,7 @@ export function createApp(env = process.env, opts = {}) {
       return fail(res, 400, 'bad_ticket', 'Sign-in could not be finished. Try again.');
     }
     setSecure(res, cookieName(p.id), t.a, { maxAgeSec: ACCOUNT_MAX_AGE, secure: SECURE });
+    await updateGrants(req, (g) => { g[p.id] = t.a; });
     res.json({ ok: true, accounts: { ...accountsFor(req), [p.id]: { available: true, connected: true, name: t.a.name || '', email: t.a.email || '', covers: COVERS[p.id] } } });
   });
 
@@ -197,16 +349,34 @@ export function createApp(env = process.env, opts = {}) {
     if (!p) return fail(res, 404, 'unknown_provider', 'Unknown account type.');
     const c = getSecure(req, cookieName(p.id));
     clearSecure(res, cookieName(p.id), { secure: SECURE });
+    await updateGrants(req, (g) => { delete g[p.id]; });
     if (c?.g && NYL.enabled) await nylasDelete(NYL, c.g);
     else if (c?.rt) await revoke(p, c.rt);
     res.json({ ok: true, accounts: { ...accountsFor(req), [p.id]: signedOut(p) } });
   });
 
   // ----- API -----
-  app.get('/api/me', (req, res) => {
+  app.get('/api/me', async (req, res) => {
     res.set('Cache-Control', 'no-store');
     // The built-in assistant always works; ai_service says whether a real AI writes the answers.
-    res.json({ accounts: accountsFor(req), ai: true, ai_service: AI.enabled ? AI.name : '' });
+    const base = { ai: true, ai_service: AI.enabled ? AI.name : '' };
+    const s = session(req);
+    if (!s) return res.json({ ...base, user: null, accounts: accountsFor(req) });
+    let r;
+    try { r = await BOOK.user({ id: s.u, sv: s.sv }); } catch (e) {
+      // The account store is unreachable: carry on with this browser's own sign-ins.
+      console.error('[accounts]', e.message);
+      return res.json({ ...base, user: null, accountsDown: true, accounts: accountsFor(req) });
+    }
+    if (!r.user) {
+      endSession(res);
+      return res.json({ ...base, user: null, accounts: accountsFor(req, {}) });
+    }
+    // The account is the source of truth: this browser picks up accounts connected or
+    // disconnected on other devices.
+    const g = grantsOf(r.user);
+    syncCookies(req, res, g, Boolean(s.k));
+    res.json({ ...base, user: userView(r.user), accounts: accountsFor(req, g) });
   });
 
   // Swap the stored refresh token for a short-lived access token.
@@ -219,11 +389,13 @@ export function createApp(env = process.env, opts = {}) {
       const t = await refreshToken(p, c.rt);
       if (t.refresh_token && t.refresh_token !== c.rt) {
         setSecure(res, cookieName(id), { ...c, rt: t.refresh_token }, { maxAgeSec: ACCOUNT_MAX_AGE, secure: SECURE });
+        await updateGrants(req, (g) => { g[id] = { ...c, rt: t.refresh_token }; });
       }
       return { token: t.access_token, account: c };
     } catch (e) {
       if (e.status === 400 || e.status === 401) {
         clearSecure(res, cookieName(id), { secure: SECURE });
+        await updateGrants(req, (g) => { delete g[id]; });
         return { expired: true };
       }
       throw e;
@@ -248,6 +420,7 @@ export function createApp(env = process.env, opts = {}) {
         } catch (e) {
           if (!e.grantGone) throw e;
           clearSecure(res, cookieName(id), { secure: SECURE });
+          await updateGrants(req, (g) => { delete g[id]; });
           expired.push(id);
           data.notes.push(`${PROV[id].name} needs you to sign in again.`);
           return;
@@ -277,7 +450,7 @@ export function createApp(env = process.env, opts = {}) {
     };
   }
 
-  app.post('/api/brief', sameOrigin, limited('brief', 30), async (req, res) => {
+  app.post('/api/brief', sameOrigin, needUser, limited('brief', 30), async (req, res) => {
     res.set('Cache-Control', 'no-store');
     const r = readRequest(req);
     const phone = phoneChats(r.phone, { tz: r.tz, sinceMs: Date.now() - 24 * 3600 * 1000 });
@@ -303,7 +476,7 @@ export function createApp(env = process.env, opts = {}) {
     res.json({ brief: summary || localSummary(data, r), by: summary ? AI.name : '', accounts: accountsAfter(req, res) });
   });
 
-  app.post('/api/ask', sameOrigin, limited('ask', 120), async (req, res) => {
+  app.post('/api/ask', sameOrigin, needUser, limited('ask', 120), async (req, res) => {
     res.set('Cache-Control', 'no-store');
     const r = readRequest(req);
     const question = String(req.body?.question || '').trim();
@@ -392,6 +565,10 @@ export function createApp(env = process.env, opts = {}) {
     if (!deep.result || Date.now() - deep.at > 10 * 60 * 1000) deep = { at: Date.now(), result: await aiHealth(AI) };
     res.status(deep.result.ok ? 200 : 503).json({ ok: deep.result.ok, signIn: NYL.enabled || Object.values(PROV).some((p) => p.enabled), ai: deep.result, checked: new Date(deep.at).toISOString() });
   });
+
+  // Spark itself needs a Spark account. (The sign-in page checks /api/me and moves signed-in
+  // people on, so an outdated cookie can't send anyone back and forth.)
+  app.get(['/app', '/app.html'], (req, res, next) => (session(req) ? next() : res.redirect(302, '/login')));
 
   if (opts.staticFiles !== false) {
     app.use(express.static(path.join(DIR, 'public'), {

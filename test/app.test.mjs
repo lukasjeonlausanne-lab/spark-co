@@ -99,7 +99,19 @@ const post = (path, body, jar, origin = env.BASE_URL) => realFetch(local + path,
   headers: { 'content-type': 'application/json', cookie: cookieHeader(jar), origin },
   body: JSON.stringify(body),
 });
+// Spark needs a Spark account: make one (once per cookie jar) before connecting mail accounts.
+let accountN = 0;
+async function sparkAccount(host, jar, origin) {
+  if (jar['spark_user.0']) return jar;
+  const r = await realFetch(host + '/api/account/signup', {
+    method: 'POST', headers: { 'content-type': 'application/json', origin },
+    body: JSON.stringify({ email: `tester${++accountN}@example.com`, key: 'k'.repeat(43) }),
+  });
+  assert.equal(r.status, 201);
+  return cookiesFrom(r, jar);
+}
 async function signIn(provider, jar) {
+  await sparkAccount(local, jar, env.BASE_URL);
   const start = await realFetch(`${local}/auth/${provider}`, { redirect: 'manual' });
   assert.equal(start.status, 302);
   const loc = new URL(start.headers.get('location'));
@@ -139,7 +151,12 @@ test('home page and account status load', async () => {
   assert.match(html, /Spark/);
   assert.match(home.headers.get('content-security-policy'), /script-src 'self'/);
   assert.match(html, /landing\.js/);
-  const appPage = await realFetch(local + '/app');
+  // Spark itself needs a Spark account.
+  const out = await realFetch(local + '/app', { redirect: 'manual' });
+  assert.equal(out.status, 302);
+  assert.equal(out.headers.get('location'), '/login');
+  const jar = await sparkAccount(local, {}, env.BASE_URL);
+  const appPage = await realFetch(local + '/app', { headers: { cookie: cookieHeader(jar) } });
   assert.equal(appPage.status, 200);
   assert.match(await appPage.text(), /src="\/app\.js"/);
   const me = await (await realFetch(local + '/api/me')).json();
@@ -148,10 +165,14 @@ test('home page and account status load', async () => {
   assert.equal(me.ai, true);
 });
 
-test('summary needs a connected account', async () => {
+test('summary needs a Spark account and a connected account', async () => {
   const r = await post('/api/brief', { tz: 'Asia/Seoul' }, {});
   assert.equal(r.status, 401);
-  assert.equal((await r.json()).error, 'no_accounts');
+  assert.equal((await r.json()).error, 'signed_out');
+  const jar = await sparkAccount(local, {}, env.BASE_URL);
+  const r2 = await post('/api/brief', { tz: 'Asia/Seoul' }, jar);
+  assert.equal(r2.status, 401);
+  assert.equal((await r2.json()).error, 'no_accounts');
 });
 
 test('Microsoft sign-in uses PKCE and read-only scopes', async () => {
@@ -276,4 +297,121 @@ test('the Messaging apps page serves, links the Android app, and every string it
     for (const en of used) assert.ok(ko[ids[en]], `no Korean for "${en}"`);
     for (const id of ['p_today', 'p_last']) assert.ok(ko[id], id);
   } finally { server.close(); }
+});
+
+// ---- Spark accounts ----
+const { AccountBook, memoryStorage } = await import('../lib/accounts.js');
+const K1 = 'a'.repeat(43), K2 = 'b'.repeat(43);
+
+test('accounts: sign up, sign in, wrong password, pause after many tries', async () => {
+  const book = new AccountBook(memoryStorage());
+  const up = await book.signup({ email: '  Mom@Example.COM ', name: 'Mom', key: K1 });
+  assert.equal(up.user.email, 'mom@example.com');
+  assert.match(up.code, /^[0-9A-Z]{4}(-[0-9A-Z]{4}){3}$/);
+  assert.equal((await book.signup({ email: 'mom@example.com', key: K2 })).error, 'email_taken');
+  assert.equal((await book.signup({ email: 'not-an-email', key: K1 })).error, 'bad_email');
+  assert.equal((await book.signup({ email: 'x@example.com', key: 'short' })).error, 'bad_key');
+  assert.equal((await book.login({ email: 'MOM@example.com', key: K1 })).user.name, 'Mom');
+  assert.equal((await book.login({ email: 'nobody@example.com', key: K1 })).error, 'wrong');
+  // What leaves the store never includes the password or recovery checks.
+  assert.deepEqual(Object.keys(up.user).sort(), ['created', 'email', 'grants', 'id', 'name', 'settings', 'sv']);
+  for (let i = 0; i < 7; i++) assert.equal((await book.login({ email: 'mom@example.com', key: K2 })).error, 'wrong');
+  assert.equal((await book.login({ email: 'mom@example.com', key: K2 })).error, 'locked');
+  assert.equal((await book.login({ email: 'mom@example.com', key: K1 })).error, 'locked', 'even the right password waits');
+});
+
+test('accounts: the recovery code resets the password once and signs out other sessions', async () => {
+  const book = new AccountBook(memoryStorage());
+  const { user, code } = await book.signup({ email: 'dad@example.com', key: K1 });
+  assert.equal((await book.recover({ email: 'dad@example.com', code: 'AAAA-BBBB-CCCC-DDDD', key: K2 })).error, 'wrong');
+  // Typed in lower case with spaces, O for 0 and I or L for 1, it still works.
+  const typed = code.toLowerCase().replace(/-/g, ' ').replace(/0/g, 'o').replace(/1/g, 'l');
+  const r = await book.recover({ email: 'dad@example.com', code: typed, key: K2 });
+  assert.ok(r.user && r.code && r.code !== code);
+  assert.equal((await book.recover({ email: 'dad@example.com', code, key: K1 })).error, 'wrong', 'the old code is used up');
+  assert.equal((await book.login({ email: 'dad@example.com', key: K1 })).error, 'wrong');
+  assert.ok((await book.login({ email: 'dad@example.com', key: K2 })).user);
+  assert.equal((await book.user({ id: user.id, sv: user.sv })).error, 'signed_out');
+  assert.equal((await book.user({ id: user.id, sv: r.user.sv })).user.email, 'dad@example.com');
+});
+
+test('accounts: settings are checked, and deleting needs the password', async () => {
+  const book = new AccountBook(memoryStorage());
+  const { user } = await book.signup({ email: 'a@example.com', key: K1 });
+  const p = await book.setProfile({ id: user.id, name: '  Jeon\u0000 ', settings: { theme: 'light', lang: 'ko', evil: '<script>', } });
+  assert.equal(p.user.name, 'Jeon');
+  assert.deepEqual(p.user.settings, { theme: 'light', lang: 'ko' });
+  assert.deepEqual((await book.setProfile({ id: user.id, settings: { theme: 'neon' } })).user.settings, { theme: 'light', lang: 'ko' });
+  assert.equal((await book.remove({ id: user.id, key: K2 })).error, 'wrong');
+  assert.ok((await book.remove({ id: user.id, key: K1 })).ok);
+  assert.equal((await book.login({ email: 'a@example.com', key: K1 })).error, 'wrong');
+  assert.ok((await book.signup({ email: 'a@example.com', key: K1 })).user, 'the email is free again');
+});
+
+test('accounts: connected mail accounts follow the Spark account to another device, and logging out clears them', async () => {
+  const phone = {};
+  await signIn('google', phone); // makes a Spark account, then connects Google
+  const me1 = await (await realFetch(local + '/api/me', { headers: { cookie: cookieHeader(phone) } })).json();
+  assert.equal(me1.accounts.google.connected, true);
+  const email = me1.user.email;
+  // A second device signs in to the same Spark account and gets Google without connecting it.
+  const laptop = {};
+  const li = await post('/api/account/login', { email, key: 'k'.repeat(43) }, laptop);
+  assert.equal(li.status, 200);
+  cookiesFrom(li, laptop);
+  assert.equal((await li.json()).accounts.google.connected, true);
+  assert.ok(laptop['spark_google.0'], 'the laptop now has the Google sign-in');
+  // Disconnecting on the laptop removes it from the account, so the phone loses it too.
+  cookiesFrom(await post('/auth/google/disconnect', {}, laptop), laptop);
+  const me2r = await realFetch(local + '/api/me', { headers: { cookie: cookieHeader(phone) } });
+  assert.equal((await me2r.json()).accounts.google.connected, false);
+  assert.ok(me2r.headers.getSetCookie().some((c) => c.startsWith('spark_google.0=;')));
+  // Logging out removes the Spark session and every connected-account cookie.
+  const out = await post('/api/account/logout', {}, phone);
+  const set = out.headers.getSetCookie();
+  assert.ok(set.some((c) => c.startsWith('spark_user.0=;')));
+  assert.ok(set.some((c) => c.startsWith('spark_microsoft.0=;')));
+  const me3 = await (await realFetch(local + '/api/me', { headers: { cookie: cookieHeader(cookiesFrom(out, phone)) } })).json();
+  assert.equal(me3.user, null);
+});
+
+test('accounts: a password change keeps this device signed in and signs out the others', async () => {
+  const a = {}, b = {};
+  const up = await post('/api/account/signup', { email: 'pw@example.com', key: K1, keep: false }, a);
+  assert.equal(up.status, 201);
+  // "Keep me signed in" off: the session ends with the browser (no Max-Age).
+  assert.ok(up.headers.getSetCookie().find((c) => c.startsWith('spark_user.0=') && !/Max-Age/.test(c)));
+  cookiesFrom(up, a);
+  cookiesFrom(await post('/api/account/login', { email: 'pw@example.com', key: K1 }, b), b);
+  assert.equal((await post('/api/account/password', { key: K2, newKey: K2 }, a)).status, 401);
+  const ch = await post('/api/account/password', { key: K1, newKey: K2 }, a);
+  assert.equal(ch.status, 200);
+  cookiesFrom(ch, a);
+  assert.ok((await (await realFetch(local + '/api/me', { headers: { cookie: cookieHeader(a) } })).json()).user);
+  assert.equal((await (await realFetch(local + '/api/me', { headers: { cookie: cookieHeader(b) } })).json()).user, null);
+  // Account requests from other sites are refused.
+  assert.equal((await post('/api/account/login', { email: 'pw@example.com', key: K2 }, {}, 'https://evil.example')).status, 403);
+});
+
+test('accounts: deleting the account removes Spark’s access to the connected mail', async () => {
+  const jar = {};
+  await signIn('google', jar);
+  const me = await (await realFetch(local + '/api/me', { headers: { cookie: cookieHeader(jar) } })).json();
+  calls.length = 0;
+  assert.equal((await post('/api/account/delete', { key: K2 }, jar)).status, 401);
+  const del = await post('/api/account/delete', { key: 'k'.repeat(43) }, jar);
+  assert.equal(del.status, 200);
+  assert.ok(calls.some((c) => /oauth2\.googleapis\.com\/revoke/.test(c.url || c)), 'Google access was revoked');
+  assert.equal((await post('/api/account/login', { email: me.user.email, key: 'k'.repeat(43) }, {})).status, 401);
+});
+
+test('the sign-in page and theme files are served', async () => {
+  for (const [path, text] of [['/login', 'login.js'], ['/theme.js', 'SparkTheme'], ['/theme.css', 'data-theme=light'], ['/account.js', '600000'], ['/logo-light.webp', '']]) {
+    const r = await realFetch(local + path);
+    assert.equal(r.status, 200, path);
+    if (text) assert.ok((await r.text()).includes(text), path);
+  }
+  for (const page of ['/', '/login', '/privacy', '/terms', '/it', '/apps', '/android']) {
+    assert.ok((await (await realFetch(local + page)).text()).includes('/theme.js'), `${page} has the light/dark switch`);
+  }
 });

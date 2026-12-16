@@ -28,6 +28,8 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/theme.css">
+<script src="/theme.js"></script>
 <style>
 :root{color-scheme:dark;--bg:#0a0a0a;--surf:#141414;--surf2:#101010;--ink:#f4f4f2;--dim:rgba(244,244,242,.58);--faint:rgba(244,244,242,.42);--hair:rgba(244,244,242,.14);--blue:#1044fc;--blue2:#6f8cff;--red:#ff6b6b;--serif:"Cormorant Garamond","Times New Roman",serif;--sans:"Inter",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;--ease:cubic-bezier(.2,.7,.1,1)}
 *{box-sizing:border-box;min-width:0}
@@ -128,6 +130,7 @@ body.cur,body.cur a,body.cur button,body.cur label{cursor:none}body.cur input,bo
     <button type="button" id="logoB" aria-label="About Spark &amp; Co" aria-controls="about" aria-expanded="false" data-cursor="ABOUT"><img src="/logo-dark.webp" alt="Spark &amp; Co" width="60" height="28" fetchpriority="high"></button>
     <div class="rt">
       <a class="pips" id="pips" href="#sources" aria-label="Accounts" title="Accounts"></a>
+      <button type="button" class="ib" id="themeB" data-theme-toggle aria-label="Switch to light mode"><svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg><svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button>
       <button class="ib" id="setB" aria-label="Settings" title="Settings"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
     </div>
   </div>
@@ -189,7 +192,7 @@ body.cur,body.cur a,body.cur button,body.cur label{cursor:none}body.cur input,bo
       <div class="cols">
         <div class="rise" style="--i:2"><span class="ml">Who we are</span><p>Spark &amp; Co builds calm, private tools for people with full inboxes and fuller days.</p></div>
         <div class="rise" style="--i:3"><span class="ml">What we make</span><p>Spark, a personal AI assistant. It reads your mail, calendars and work chats, then tells you what matters in thirty seconds.</p></div>
-        <div class="rise" style="--i:4"><span class="ml">Our promise</span><p>Read-only access. Nothing stored on our servers. Your accounts stay yours, and only you see them.</p></div>
+        <div class="rise" style="--i:4"><span class="ml">Our promise</span><p>Read-only access. Your mail is never stored on our servers. Your accounts stay yours, and only you see them.</p></div>
       </div>
     </div>
     <div class="ft"><span class="ml">© 2026 Spark &amp; Co</span><span class="ml" id="aiBy">AI by Microsoft Azure OpenAI</span></div>
@@ -452,7 +455,8 @@ footer .links a:hover,footer .links button:hover{color:var(--ink)}
 .gp>.ml{display:block;margin-bottom:6px;color:var(--blue2)}
 .it{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:56px;border-bottom:1px solid var(--hair);font-size:15px}
 .it:last-child{border-bottom:0}
-.it>span:first-child{color:var(--ink)}
+.it>span:first-child{color:var(--ink);flex:1 1 auto;min-width:0}
+.it>.lnk,.it>button,.it>a{flex:none}
 .it small{display:block;color:var(--dim);font-size:13px;font-weight:300;margin-top:2px}
 .it input:not([type]){border:0;background:transparent;text-align:right;font:italic 400 20px/1 var(--serif);color:var(--ink);min-height:44px;width:60%;outline:none}
 .it input:not([type])::placeholder{color:var(--faint)}
@@ -475,6 +479,21 @@ footer .links a:hover,footer .links button:hover{color:var(--ink)}
 .sel{border:0;background:transparent;font:italic 400 19px/1 var(--serif);color:var(--ink);min-height:44px;max-width:58%;text-align:right;outline:none;cursor:pointer}
 .sel option{background:var(--surf);color:var(--ink);font:400 15px var(--sans)}
 .keys{display:flex;gap:18px;flex-wrap:wrap;color:var(--dim);font-size:13px}
+.sub{display:grid;gap:12px;padding:6px 0 18px;border-bottom:1px solid var(--hair)}
+.sub .t{width:100%;appearance:none;background:transparent;border:0;border-bottom:1px solid var(--hair2);border-radius:0;color:var(--ink);font:400 16px/1.3 var(--sans);padding:10px 0;outline:none}
+.sub .t:focus{border-bottom-color:var(--blue2)}
+.sub .t::placeholder{color:var(--faint)}
+.sub .hint{margin:-4px 0 0;font-size:12px;color:var(--faint)}
+.sub .msg{margin:0;min-height:1.2em;font-size:13px;color:var(--red)}
+.sub .msg.ok{color:var(--blue2)}
+.sb{justify-self:start;display:inline-flex;align-items:center;gap:10px;min-height:44px;padding:0 20px;border-radius:99px;background:var(--blue);color:#fff;font:500 11px/1 var(--sans);letter-spacing:.16em;text-transform:uppercase}
+.sb.danger{background:var(--red)}
+.sb[disabled]{opacity:.7;cursor:progress}
+.sb .dot{width:7px;height:7px;border-radius:50%;background:#fff;display:none;animation:pulse 1s ease-in-out infinite}
+.sb[disabled] .dot{display:block}
+@keyframes pulse{50%{opacity:.25;transform:scale(.6)}}
+html.nolatin .sb{letter-spacing:.04em;text-transform:none;font-size:13px}
+#acctName{overflow:hidden;text-overflow:ellipsis}
 .keys kbd{font:500 11px/1 var(--sans);border:1px solid var(--hair);border-radius:6px;padding:4px 7px;margin-right:6px;color:var(--ink)}
 </style>
 <div class="sheet" id="sheet" hidden role="dialog" aria-modal="true" aria-labelledby="sheetH" data-lenis-prevent>
@@ -482,9 +501,35 @@ footer .links a:hover,footer .links button:hover{color:var(--ink)}
     <div class="sh-top"><span class="ml">Preferences</span><button class="ib" id="closeS" aria-label="Close settings" data-cursor="CLOSE"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.3" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
     <h2 id="sheetH"><em>Settings</em></h2>
 
+    <section class="gp" id="gAcct" aria-label="Spark account">
+      <span class="ml">Spark account</span>
+      <div class="it"><span id="acctName">Spark<small id="acctEmail"></small></span><button type="button" class="lnk" id="logoutB">Log out</button></div>
+      <div class="it"><span>Password</span><button type="button" class="lnk" id="pwB" aria-expanded="false" aria-controls="pwForm">Change password</button></div>
+      <form class="sub" id="pwForm" hidden novalidate>
+        <input type="email" name="user" autocomplete="username" hidden>
+        <input class="t" type="password" name="cur" autocomplete="current-password" placeholder="Current password" aria-label="Current password">
+        <input class="t" type="password" name="pw" autocomplete="new-password" placeholder="New password" aria-label="New password">
+        <p class="hint">At least 8 characters</p>
+        <p class="msg" role="alert"></p>
+        <button class="sb" type="submit"><span class="dot" aria-hidden="true"></span><span>Change password</span></button>
+      </form>
+      <div class="it"><span>Delete account<small>Deletes your Spark account and Spark’s access to your mail accounts.</small></span><button type="button" class="lnk danger" id="delB" aria-expanded="false" aria-controls="delForm">Delete</button></div>
+      <form class="sub" id="delForm" hidden novalidate>
+        <input type="email" name="user" autocomplete="username" hidden>
+        <input class="t" type="password" name="cur" autocomplete="current-password" placeholder="Password" aria-label="Password">
+        <p class="msg" role="alert"></p>
+        <button class="sb danger" type="submit"><span class="dot" aria-hidden="true"></span><span>Delete account</span></button>
+      </form>
+    </section>
+
     <section class="gp" aria-label="You">
       <span class="ml">You</span>
       <label class="it"><span>Name<small>Used in your greeting</small></span><input id="nameI" placeholder="Add name" maxlength="40" autocomplete="given-name"></label>
+    </section>
+
+    <section class="gp" aria-label="Appearance">
+      <span class="ml">Appearance</span>
+      <div class="it col"><span>Theme</span><div class="seg" id="themeSeg" role="group" aria-label="Theme"><button type="button" data-t="dark">Dark</button><button type="button" data-t="light">Light</button><button type="button" data-t="auto">Auto</button></div></div>
     </section>
 
     <section class="gp" id="gVoice" aria-label="Voice">
@@ -510,7 +555,7 @@ footer .links a:hover,footer .links button:hover{color:var(--ink)}
 
     <section class="gp" aria-label="Privacy">
       <span class="ml">Privacy</span>
-      <div class="it"><span>Read-only. Nothing stored on our servers.<small>Your sign-in stays in an encrypted cookie on this device.</small></span><a class="lnk" href="/privacy">Read <span aria-hidden="true">→</span></a></div>
+      <div class="it"><span>Read-only. Your mail is never stored.<small>Your Spark account keeps only your name, email and links to your connected accounts.</small></span><a class="lnk" href="/privacy">Read <span aria-hidden="true">→</span></a></div>
     </section>
 
     <section class="gp" aria-label="Shortcuts">
@@ -522,8 +567,34 @@ footer .links a:hover,footer .links button:hover{color:var(--ink)}
   </div>
 </div>
 
+<style>
+/* Light theme (colours in /theme.css; these are the effects drawn with fixed colours). */
+html[data-theme=light] .nav .in{background:var(--glass)}
+html[data-theme=light] .ib:hover{background:var(--tint)}
+html[data-theme=light] .langsel option{background:#fff}
+html[data-theme=light] #pre .ct{background:#ecebe5}
+html[data-theme=light] #cursor .r{border-color:rgba(18,18,20,.45)}
+html[data-theme=light] #menu,html[data-theme=light] #about{background:#efeee9}
+html[data-theme=light] #menu .glow{background:radial-gradient(circle,rgba(16,68,252,.16),transparent 62%)}
+html[data-theme=light] #about .glow{background:radial-gradient(circle,rgba(16,68,252,.14),transparent 62%)}
+html[data-theme=light] .halo{background:radial-gradient(circle,rgba(16,68,252,.24) 0%,rgba(16,68,252,.08) 32%,transparent 62%)}
+html[data-theme=light] .vig{background:radial-gradient(ellipse at 60% 40%,transparent 35%,rgba(246,245,241,.7) 100%),linear-gradient(transparent 55%,var(--bg))}
+html[data-theme=light] .rings{stroke:rgba(18,18,20,.1)}
+html[data-theme=light] .rings path{stroke:rgba(18,18,20,.06)}
+html[data-theme=light] .ev{background:linear-gradient(160deg,#ffffff,#f1f0eb)}
+html[data-theme=light] .ev:hover::before{background:radial-gradient(circle at 70% 20%,rgba(16,68,252,.12),transparent 60%)}
+html[data-theme=light] .ev.next{border-color:rgba(16,68,252,.45)}
+html[data-theme=light] #sendB:hover{background:#0b33c9;border-color:#0b33c9;color:#fff}
+html[data-theme=light] .src:hover{background:var(--tint)}
+html[data-theme=light] .wm{-webkit-text-stroke-color:rgba(18,18,20,.14)}
+html[data-theme=light] .wm em{-webkit-text-stroke-color:rgba(16,68,252,.35)}
+html[data-theme=light] .sheet{background:var(--scrim)}
+html[data-theme=light] .spark{box-shadow:0 0 90px 6px rgba(16,68,252,.3),inset 0 -20px 40px rgba(0,0,0,.2),inset 0 14px 30px rgba(255,255,255,.2)}
+html[data-theme=light] .card{background:radial-gradient(ellipse at 50% 0,rgba(16,68,252,.07),transparent 60%),var(--surf)}
+</style>
 <script src="/vendor/lenis.min.js"></script>
 <script src="/i18n.js"></script>
+<script src="/account.js"></script>
 <script src="/app.js"></script>
 </body>
 </html>

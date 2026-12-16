@@ -84,7 +84,19 @@ const post = (path, body, jar) => realFetch(local + path, {
   headers: { 'content-type': 'application/json', cookie: cookieHeader(jar), origin: env.BASE_URL },
   body: JSON.stringify(body),
 });
+// Spark needs a Spark account: make one (once per cookie jar) before connecting mail accounts.
+let accountN = 0;
+async function sparkAccount(host, jar, origin) {
+  if (jar['spark_user.0']) return jar;
+  const r = await realFetch(host + '/api/account/signup', {
+    method: 'POST', headers: { 'content-type': 'application/json', origin },
+    body: JSON.stringify({ email: `tester${++accountN}@example.com`, key: 'k'.repeat(43) }),
+  });
+  assert.equal(r.status, 201);
+  return cookiesFrom(r, jar);
+}
 async function signIn(provider, jar) {
+  await sparkAccount(local, jar, env.BASE_URL);
   const start = await realFetch(`${local}/auth/${provider}`, { redirect: 'manual' });
   const loc = new URL(start.headers.get('location'));
   cookiesFrom(start, jar);
@@ -250,7 +262,8 @@ test('phone messages alone are enough for a summary, and old or empty ones are d
     { app: 'SMS', from: 'Bank', text: '   ', at: now - 1000 },
     'junk', null, { text: 'no time' },
   ];
-  const r = await post('/api/brief', { tz: 'Asia/Seoul', phone }, {});
+  const jar = await sparkAccount(local, {}, env.BASE_URL);
+  const r = await post('/api/brief', { tz: 'Asia/Seoul', phone }, jar);
   assert.equal(r.status, 200);
   assert.match(lastPrompt, /저녁 7시에 집에서 먹자/);
   assert.match(lastPrompt, /KakaoTalk/);

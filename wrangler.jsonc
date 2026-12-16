@@ -11,7 +11,7 @@
     "directory": "./public",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/", "/app", "/api/*", "/auth/*", "/privacy", "/terms", "/it", "/privacy.html", "/terms.html", "/it.html", "/healthz"]
+    "run_worker_first": ["/", "/app", "/api/*", "/auth/*", "/privacy", "/terms", "/it", "/privacy.html", "/terms.html", "/it.html", "/healthz", "/login"]
   },
   "vars": {
     "COMPANY_NAME": "Spark & Co",
@@ -22,5 +22,8 @@
   },
   // Cloudflare Workers AI: Spark's free AI (daily allowance, no key). Set WORKERS_AI to "off" to stop using it.
   "ai": { "binding": "AI" },
+  // Spark accounts: one Durable Object with SQLite storage (free plan: 5 GB). Created on deploy.
+  "durable_objects": { "bindings": [{ "name": "ACCOUNTS", "class_name": "Accounts" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Accounts"] }],
   "observability": { "enabled": true }
 }

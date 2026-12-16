@@ -11,26 +11,29 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,400&family=Inter:wght@300;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/theme.css">
+<script src="/theme.js"></script>
 <style>
 :root{color-scheme:dark}
 *{box-sizing:border-box}
-body{margin:0;background:#0a0a0a;color:#f4f4f2;font:300 17px/1.75 "Inter",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
+body{margin:0;background:var(--bg);color:var(--ink);font:300 17px/1.75 "Inter",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;-webkit-font-smoothing:antialiased}
 main{max-width:760px;margin:0 auto;padding:40px 24px 96px}
 header{display:flex;justify-content:space-between;align-items:center;padding-bottom:48px}
 header img{height:30px;width:auto;display:block}
-a{color:#6f8cff}
-.ml{font:500 11px/1.4 "Inter",sans-serif;letter-spacing:.2em;text-transform:uppercase;color:rgba(244,244,242,.58);text-decoration:none}
+a{color:var(--blue2)}
+.ml{font:500 11px/1.4 "Inter",sans-serif;letter-spacing:.2em;text-transform:uppercase;color:var(--dim);text-decoration:none}
 h1{font:500 clamp(48px,9vw,84px)/1 "Cormorant Garamond","Times New Roman",serif;letter-spacing:-.02em;margin:0 0 12px}
 h1 em{font-style:italic;font-weight:400}
-h2{font:500 30px/1.15 "Cormorant Garamond","Times New Roman",serif;margin:48px 0 10px;padding-top:24px;border-top:1px solid rgba(244,244,242,.14)}
-p,li{color:rgba(244,244,242,.82)}
+h2{font:500 30px/1.15 "Cormorant Garamond","Times New Roman",serif;margin:48px 0 10px;padding-top:24px;border-top:1px solid var(--hair)}
+p,li{color:var(--soft)}
 ul{padding-left:20px}
-strong{font-weight:500;color:#f4f4f2}
+strong{font-weight:500;color:var(--ink)}
+.hr{display:flex;align-items:center;gap:14px}
 </style>
 </head>
 <body>
 <main>
-<header><a href="/" aria-label="Back to Spark"><img src="/logo-dark.webp" alt="Spark &amp; Co" width="64" height="30"></a><a class="ml" href="/">Back to Spark</a></header>
+<header><a href="/" aria-label="Back to Spark"><img src="/logo-dark.webp" alt="Spark &amp; Co" width="64" height="30"></a><span class="hr"><a class="ml" href="/">Back to Spark</a><button type="button" class="thm" data-theme-toggle aria-label="Switch to light mode"><svg class="sun" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2.5v2.2M12 19.3v2.2M4.6 4.6l1.6 1.6M17.8 17.8l1.6 1.6M2.5 12h2.2M19.3 12h2.2M4.6 19.4l1.6-1.6M17.8 6.2l1.6-1.6"/></svg><svg class="moon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg></button></span></header>
 <span class="ml">Last updated December 16, 2026</span>
 <h1><em>Privacy</em></h1>
 <p>Spark is a personal assistant made by {{COMPANY}}. It reads your accounts only with your permission, only to tell you what matters, and it never changes anything.</p>
@@ -53,8 +56,10 @@ strong{font-weight:500;color:#f4f4f2}
 
 <h2>What is stored</h2>
 <ul>
-<li><strong>On our servers:</strong> nothing. Spark has no database. Your email, calendar, chats, summaries and questions are not saved.</li>
-<li><strong>On your device:</strong> an encrypted cookie holds a sign-in token for each account you connect, so you stay signed in. It expires after 90 days or when you disconnect. Your preferences (name, voice, language) stay in your browser.</li>
+<li><strong>Your email, calendar, chats, summaries and questions:</strong> never stored. Spark reads them for each request and keeps none of it.</li>
+<li><strong>Your Spark account:</strong> your name, your email address, a check value made from your password, a check value for your recovery code, the links to the accounts you connect (sealed with a key only Spark’s server holds), and your theme and language. It is kept in Cloudflare’s storage for this website until you delete the account.</li>
+<li><strong>Your password:</strong> never leaves your device. Your browser turns it into a key with PBKDF2 (600,000 rounds) and sends only that key; Spark keeps a salted hash of the key.</li>
+<li><strong>On your device:</strong> encrypted cookies keep you signed in to your Spark account and to each account you connect. With “Keep me signed in” they last up to 90 days; without it, until you close the browser. Logging out removes them. Your voice preferences stay in your browser.</li>
 <li><strong>Technical logs:</strong> our hosting provider may keep standard logs such as IP addresses and request times, for security and reliability.</li>
 </ul>
 
@@ -72,6 +77,7 @@ strong{font-weight:500;color:#f4f4f2}
 <h2>Your choices</h2>
 <ul>
 <li>Disconnect any account in Spark under Settings, Accounts. {{DISCONNECT}}</li>
+<li>Delete your Spark account in Spark under Settings, Spark account. This deletes everything listed above and also removes Spark’s access to your connected accounts.</li>
 <li>You can also remove Spark from your <a href="https://myaccount.google.com/permissions" rel="noopener">Google account permissions</a> or your Microsoft account’s app permissions, or ask your IT team to. For IT teams: <a href="/it">what Spark asks for and how to approve or block it</a>.</li>
 </ul>
 

@@ -21,6 +21,7 @@ import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.webkit.JavaScriptReplyProxy
 import androidx.webkit.WebViewCompat
 import androidx.webkit.WebViewFeature
@@ -41,6 +42,7 @@ class MainActivity : Activity() {
     }
 
     private lateinit var web: WebView
+    private lateinit var root: FrameLayout
     private var reply: JavaScriptReplyProxy? = null
     private val speaker by lazy { Speaker(this) }
     private val store by lazy { MessageListener.store(this) }
@@ -48,12 +50,8 @@ class MainActivity : Activity() {
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        window.statusBarColor = Color.parseColor("#0a0a0a")
-        window.navigationBarColor = Color.parseColor("#0a0a0a")
-
-        val root = FrameLayout(this).apply { setBackgroundColor(Color.parseColor("#0a0a0a")) }
+        root = FrameLayout(this)
         web = WebView(this).apply {
-            setBackgroundColor(Color.parseColor("#0a0a0a"))
             settings.javaScriptEnabled = true
             settings.domStorageEnabled = true
             settings.mediaPlaybackRequiresUserGesture = false
@@ -63,6 +61,8 @@ class MainActivity : Activity() {
         }
         root.addView(web, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         setContentView(root)
+        // Start in the colours the page last asked for, so a light page doesn't open on black.
+        applyTheme(getSharedPreferences("look", MODE_PRIVATE).getBoolean("light", false))
         // Keep the page clear of the status bar and gesture bar (Android 15 draws edge to edge).
         ViewCompat.setOnApplyWindowInsetsListener(root) { v, insets ->
             val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
@@ -96,6 +96,20 @@ class MainActivity : Activity() {
         super.onNewIntent(intent)
         handleSignIn(intent)
         handleOpen(intent)
+    }
+
+    /** Light or dark: the page's background around it, and dark or light status bar icons. */
+    @Suppress("DEPRECATION")
+    private fun applyTheme(light: Boolean) {
+        val bg = Color.parseColor(if (light) "#f6f5f1" else "#0a0a0a")
+        root.setBackgroundColor(bg)
+        web.setBackgroundColor(bg)
+        window.statusBarColor = bg
+        window.navigationBarColor = bg
+        WindowInsetsControllerCompat(window, window.decorView).apply {
+            isAppearanceLightStatusBars = light
+            isAppearanceLightNavigationBars = light
+        }
     }
 
     /** sparkco://open?page=apps from the website: show that page of Spark. */
@@ -189,6 +203,12 @@ class MainActivity : Activity() {
             "clear" -> { store.clear(); answer(proxy, id, true) }
             "speak" -> { speaker.speak(args.optString("text"), args.optString("lang"), args.optDouble("rate", 1.0).toFloat()); answer(proxy, id, true) }
             "stopSpeaking" -> { speaker.stop(); answer(proxy, id, true) }
+            "theme" -> {
+                val light = args.optBoolean("light", false)
+                getSharedPreferences("look", MODE_PRIVATE).edit().putBoolean("light", light).apply()
+                applyTheme(light)
+                answer(proxy, id, true)
+            }
             else -> answer(proxy, id, null)
         }
     }
