@@ -6,6 +6,7 @@
 import { handleAsNodeRequest } from 'cloudflare:node';
 import { env as startEnv } from 'cloudflare:workers';
 import { createApp } from './server.js';
+import { moveTo } from './lib/move.js';
 import privacy from './public/privacy.html';
 import terms from './public/terms.html';
 import itPage from './public/it.html';
@@ -75,6 +76,9 @@ async function maintenance(request, env, url, country) {
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    // The old workers.dev address and www. move to the main address (SITE_URL); see lib/move.js.
+    const move = moveTo({ method: request.method, url: request.url, userAgent: request.headers.get('user-agent') || '', main: env.SITE_URL });
+    if (move) return new Response(null, { status: move.status, headers: { location: move.location, 'cache-control': 'no-store' } });
     const country = String(request.cf?.country || '').replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase();
     // Maintenance: set MAINTENANCE to "on" in wrangler.jsonc (or the dashboard). /healthz keeps working.
     if (maintenanceOn(env) && env.ASSETS && url.pathname !== '/healthz'

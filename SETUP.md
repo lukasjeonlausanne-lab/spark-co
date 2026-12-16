@@ -5,7 +5,7 @@ Spark is a personal assistant on its own website. People sign in with **Microsof
 - **AI:** works without any AI key, using Spark's built-in assistant. For AI-written summaries, add a free **GitHub Models** token, or **Microsoft Azure OpenAI**.
 - **Read-only:** Spark can't send, change or delete anything.
 - **No database:** nothing is stored on the server. Each person's sign-in is kept in an encrypted cookie in their own browser.
-- **Hosting:** Cloudflare Workers (free plan), deployed automatically from this GitHub project. Live at https://spark.sparkandco.workers.dev.
+- **Hosting:** Cloudflare Workers (free plan), deployed automatically from this GitHub project. Live at https://sparkandco.app (the old address https://spark.sparkandco.workers.dev moves there).
 
 ---
 
@@ -45,7 +45,7 @@ Spark calls the v1 Chat Completions API (`/openai/v1/chat/completions`) and asks
 
 ## Sign-in in use now: Spark's own Google sign-in
 
-`SIGN_IN` is `"direct"` in `wrangler.jsonc`, so Nylas is off. Google sign-in uses the Google Cloud project **Spark** (`spark-517911`, account lukasjeonlausanne@gmail.com): Google Auth Platform → Clients → **Spark website**, with the redirect URI `https://spark.sparkandco.workers.dev/auth/google/callback`. Its client ID is `GOOGLE_CLIENT_ID` in `wrangler.jsonc`; its secret is the Cloudflare secret `GOOGLE_CLIENT_SECRET`. Google Cloud only shows a secret once; to replace it, add a new secret on the client, put it in Cloudflare, then delete the old one. Until Google reviews the app, people see an "unverified app" notice (Advanced → Go to Spark) before they connect, and at most 100 people can connect. Microsoft sign-in needs `MS_CLIENT_ID` and the secret `MS_CLIENT_SECRET` from an app registration in Microsoft Entra (Step 2b; leave `MS_TENANT` unset to allow personal Outlook accounts).
+`SIGN_IN` is `"direct"` in `wrangler.jsonc`, so Nylas is off. Google sign-in uses the Google Cloud project **Spark** (`spark-517911`, account lukasjeonlausanne@gmail.com): Google Auth Platform → Clients → **Spark website**, with the redirect URI `https://sparkandco.app/auth/google/callback`. Sign-in always runs on sparkandco.app: starting it on the old address moves there (`lib/move.js`). Its client ID is `GOOGLE_CLIENT_ID` in `wrangler.jsonc`; its secret is the Cloudflare secret `GOOGLE_CLIENT_SECRET`. Google Cloud only shows a secret once; to replace it, add a new secret on the client, put it in Cloudflare, then delete the old one. Until Google reviews the app, people see an "unverified app" notice (Advanced → Go to Spark) before they connect, and at most 100 people can connect. Microsoft sign-in needs `MS_CLIENT_ID` and the secret `MS_CLIENT_SECRET` from an app registration in Microsoft Entra (Step 2b; leave `MS_TENANT` unset to allow personal Outlook accounts).
 
 ## Step 2 (easiest): sign-in through Nylas (used before; set `SIGN_IN` to `"nylas"` to go back)
 
@@ -131,7 +131,7 @@ Plain settings (`COMPANY_NAME`, `NYLAS_CLIENT_ID`, `NYLAS_API_URI`, and optional
 
 **Permissions:** sign-in asks only for read-only permissions (`lib/nylas.js`, `READ_ONLY_SCOPES`): Gmail and Google Calendar read-only, and Microsoft `Mail.Read`, `Calendars.Read`, `User.Read`, `offline_access`. Without them Nylas would use its own defaults, which allow changing mail and calendars. The page `/it` explains this to IT teams in English and Korean.
 
-**Address:** the free address looks like `spark.YOUR-SUBDOMAIN.workers.dev` (this one is `spark.sparkandco.workers.dev`). You can change the middle part under **Workers & Pages → Account details → Subdomain**, or add your own domain under the Worker's **Settings → Domains & Routes**. After either change, add the new callback addresses in Nylas.
+**Address:** Spark's address is **sparkandco.app**, bought through Cloudflare Registrar (renews yearly; Domains → Registrations). It and `www.sparkandco.app` are attached to the Worker as custom domains (Worker → **Domains**), and `SITE_URL` in `wrangler.jsonc` names it. The free address `spark.sparkandco.workers.dev` still runs, but pages there move to sparkandco.app; only the Android app 1.2 and older keeps using it. If the address ever changes, update `SITE_URL`, the redirect URI and domains in Google Auth Platform, and the Android app's `SITE` (android/app/build.gradle.kts).
 
 Any other Node.js host works too: run `npm ci --omit=dev` and `npm start`, and set `BASE_URL` to the site's address.
 

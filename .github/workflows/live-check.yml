@@ -15,7 +15,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      SITE: https://spark.sparkandco.workers.dev
+      SITE: https://sparkandco.app
+      OLD_SITE: https://spark.sparkandco.workers.dev
       GH_TOKEN: ${{ github.token }}
       REPO: ${{ github.repository }}
     steps:
@@ -27,10 +28,16 @@ jobs:
           if curl -s --max-time 30 "$SITE/healthz" | jq -e '.maintenance == true' > /dev/null 2>&1; then
             echo "Maintenance mode is on; skipping the checks."; echo "failed=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          for p in / /app /privacy /terms /it /manifest.webmanifest; do
+          for p in / /login /apps /privacy /terms /it /manifest.webmanifest; do
             code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$SITE$p" || echo 000)
             [ "$code" = "200" ] || echo "- \`$p\` answered $code instead of 200" >> problems.md
           done
+          # Spark itself sends signed-out visitors to the sign-in page.
+          code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$SITE/app" || echo 000)
+          [ "$code" = "302" ] || echo "- \`/app\` answered $code instead of sending signed-out visitors to the sign-in page (302)" >> problems.md
+          # The old address moves visitors to the main one.
+          old=$(curl -s -o /dev/null -w '%{http_code} %{redirect_url}' --max-time 30 "$OLD_SITE/" || echo 000)
+          [ "$old" = "302 $SITE/" ] || echo "- The old address $OLD_SITE answered \`$old\` instead of moving visitors to $SITE" >> problems.md
           health=$(curl -s --max-time 90 "$SITE/healthz?deep=1" || echo '{}')
           echo "$health"
           echo "$health" | jq -e '.signIn == true' > /dev/null 2>&1 \
