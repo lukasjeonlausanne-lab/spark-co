@@ -43,7 +43,11 @@ The free tier has daily request limits and smaller inputs, which is fine for a f
 
 Spark calls the v1 Chat Completions API (`/openai/v1/chat/completions`) and asks for JSON output, so pick a model that supports JSON mode.
 
-## Step 2 (easiest): sign-in through Nylas
+## Sign-in in use now: Spark's own Google sign-in
+
+`SIGN_IN` is `"direct"` in `wrangler.jsonc`, so Nylas is off. Google sign-in uses the Google Cloud project **Spark** (`spark-517911`, account lukasjeonlausanne@gmail.com): Google Auth Platform → Clients → **Spark website**, with the redirect URI `https://spark.sparkandco.workers.dev/auth/google/callback`. Its client ID is `GOOGLE_CLIENT_ID` in `wrangler.jsonc`; its secret is the Cloudflare secret `GOOGLE_CLIENT_SECRET`. Google Cloud only shows a secret once; to replace it, add a new secret on the client, put it in Cloudflare, then delete the old one. Until Google reviews the app, people see an "unverified app" notice (Advanced → Go to Spark) before they connect, and at most 100 people can connect. Microsoft sign-in needs `MS_CLIENT_ID` and the secret `MS_CLIENT_SECRET` from an app registration in Microsoft Entra (Step 2b; leave `MS_TENANT` unset to allow personal Outlook accounts).
+
+## Step 2 (easiest): sign-in through Nylas (used before; set `SIGN_IN` to `"nylas"` to go back)
 
 Nylas is a service that is already registered with Microsoft and Google, so you don't need an Azure app registration or a Google Cloud project for sign-in.
 

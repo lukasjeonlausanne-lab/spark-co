@@ -34,7 +34,7 @@ jobs:
           health=$(curl -s --max-time 90 "$SITE/healthz?deep=1" || echo '{}')
           echo "$health"
           echo "$health" | jq -e '.signIn == true' > /dev/null 2>&1 \
-            || echo "- Sign-in is not set up. Check that the \`NYLAS_API_KEY\` secret is still in Cloudflare (Worker → Settings → Variables and Secrets)." >> problems.md
+            || echo "- Sign-in is not set up. Check that the \`GOOGLE_CLIENT_SECRET\` secret is still in Cloudflare (Worker → Settings → Variables and Secrets), or that Google Cloud still has the Spark OAuth client." >> problems.md
           echo "$health" | jq -e '.ok == true' > /dev/null 2>&1 \
             || echo "- No AI is answering, so Spark is using its built-in assistant. Health check said: \`$health\`" >> problems.md
           echo "$health" | jq -e '.ai.main.ok != false' > /dev/null 2>&1 \

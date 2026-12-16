@@ -16,7 +16,7 @@
   "vars": {
     "COMPANY_NAME": "Spark & Co",
     // "on" shows the "Optimizing server" page everywhere (while Spark is being updated); "off" for normal.
-    "MAINTENANCE": "on",
+    "MAINTENANCE": "off",
     // The main address; the app for it is built at startup. Sign-in still works on any address.
     "SITE_URL": "https://spark.sparkandco.workers.dev",
     // Sign-in: "direct" uses Spark's own Google (and later Microsoft) registrations instead of Nylas.
