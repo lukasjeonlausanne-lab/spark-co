@@ -36,10 +36,11 @@ const SHORT_SESSION_MS = 24 * 60 * 60 * 1000; // "Keep me signed in" off: until 
 
 export function createApp(env = process.env, opts = {}) {
   let secret = env.SESSION_SECRET;
-  // No SESSION_SECRET set? Derive the cookie key from the Nylas API key, which is
-  // already a server-side secret, so sign-ins survive restarts.
-  if ((!secret || secret.length < 32) && env.NYLAS_API_KEY) {
-    secret = Buffer.from(crypto.hkdfSync('sha256', env.NYLAS_API_KEY, 'spark-co', 'session-cookies', 48)).toString('base64url');
+  // No SESSION_SECRET set? Derive the cookie key from a sign-in secret the server already has
+  // (Google's, Microsoft's, or Nylas's), so sign-ins survive restarts and every server agrees.
+  const base = env.GOOGLE_CLIENT_SECRET || env.MS_CLIENT_SECRET || env.NYLAS_API_KEY;
+  if ((!secret || secret.length < 32) && base) {
+    secret = Buffer.from(crypto.hkdfSync('sha256', base, 'spark-co', 'session-cookies', 48)).toString('base64url');
   }
   if (!secret || secret.length < 32) {
     console.warn('[spark] SESSION_SECRET is missing or short; using a temporary one. People will be signed out when the server restarts.');

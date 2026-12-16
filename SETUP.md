@@ -127,7 +127,7 @@ The site runs on **Cloudflare Workers** (`worker.js` and `wrangler.jsonc`). Clou
 
 4. In Nylas, add the Worker's address to **Callback URIs** (Step 2).
 
-Plain settings (`COMPANY_NAME`, `NYLAS_CLIENT_ID`, `NYLAS_API_URI`, and optionally `CONTACT_EMAIL` or `MS_TENANT`) go under `vars` in `wrangler.jsonc`. The cookie key is derived from `NYLAS_API_KEY`, so no `SESSION_SECRET` is needed (you can still add one as a secret).
+Plain settings (`COMPANY_NAME`, `NYLAS_CLIENT_ID`, `NYLAS_API_URI`, and optionally `CONTACT_EMAIL` or `MS_TENANT`) go under `vars` in `wrangler.jsonc`. The cookie key is derived from `GOOGLE_CLIENT_SECRET` (or `MS_CLIENT_SECRET`), so no `SESSION_SECRET` is needed; adding one as a secret (48+ random characters) keeps people signed in when the Google secret is replaced.
 
 **Permissions:** sign-in asks only for read-only permissions (`lib/nylas.js`, `READ_ONLY_SCOPES`): Gmail and Google Calendar read-only, and Microsoft `Mail.Read`, `Calendars.Read`, `User.Read`, `offline_access`. Without them Nylas would use its own defaults, which allow changing mail and calendars. The page `/it` explains this to IT teams in English and Korean.
 
@@ -164,7 +164,7 @@ Any other Node.js host works too: run `npm ci --omit=dev` and `npm start`, and s
 - The password never leaves the person's device: `public/account.js` stretches it with PBKDF2-SHA256 (600,000 rounds, salted with the email) and the server keeps a salted SHA-256 of the result. Doing the slow part on the device keeps each sign-in well under the free plan's 10 ms CPU limit.
 - Eight wrong passwords in a row pause that account's sign-ins for 15 minutes.
 - There is no email service, so there are no reset emails: a recovery code is shown once when the account is made (and a new one after each reset). Changing the password, or resetting it, signs out every other device.
-- The links to connected accounts are sealed with the same key as the cookies (from `SESSION_SECRET`, or from `NYLAS_API_KEY` when that is not set). If that key changes, accounts stay but each person connects Google or Microsoft again.
+- The links to connected accounts are sealed with the same key as the cookies (from `SESSION_SECRET`, or from `GOOGLE_CLIENT_SECRET` when that is not set). If that key changes, accounts stay but each person connects Google or Microsoft again.
 - Deleting a Spark account (Settings → Spark account) also removes Spark's access to the connected mail accounts.
 
 **Light and dark:** `public/theme.js` (loaded in each page's `<head>`, so there is no flash) sets `data-theme` on the page from the saved choice: Dark (the default), Light or Auto (follows the device). The light colours are in `public/theme.css`. The sun/moon button on every page switches; Settings → Appearance has all three. When signed in, the choice is saved with the Spark account. Spark for Android 1.2 also colours the phone's status bar to match.
@@ -237,7 +237,7 @@ gradle assembleRelease                      # signed build, needs the key below
 | Sign-in fails for everyone | The `NYLAS_API_KEY` secret is missing or was changed | Cloudflare → Worker → Settings → Variables and Secrets. Create a new key in Nylas (API keys) if needed. |
 | Sign-in fails after changing the address | Nylas doesn’t know the new address | Nylas → Hosted authentication → Callback URIs: add `https://NEW-ADDRESS/auth/google/callback` and `/auth/microsoft/callback`. Also update `SITE_URL` in `wrangler.jsonc`. |
 | A new person can’t connect | The free Nylas plan holds 5 accounts in total | Ask people who stopped using Spark to press Disconnect (it frees the slot), or delete old entries in Nylas → Grants. More accounts need a paid Nylas plan. |
-| Everyone was signed out at once | The Nylas key changed; the cookie key comes from it | People sign in again and connect Google or Microsoft again (their Spark accounts are kept). To avoid this, add a `SESSION_SECRET` secret (any 48+ random characters) before changing keys. |
+| Everyone was signed out at once | The Google client secret changed; the cookie key comes from it | People sign in again and connect Google or Microsoft again (their Spark accounts are kept). To avoid this, add a `SESSION_SECRET` secret (any 48+ random characters) before changing keys. |
 | Someone forgot their password and lost the recovery code | There is no other way back in, by design | They make a new Spark account. The old one can be found and deleted in Cloudflare → Durable Objects → Accounts if needed. |
 | “Could not reach your Spark account” | The account store (Durable Object) is unreachable, or its free daily allowance is used up | It usually passes; the free allowance resets at 00:00 UTC. People already signed in keep working with their own cookies meanwhile. |
 | One person is asked to sign in again | Sign-ins last 90 days, or they removed access | Connect again. |

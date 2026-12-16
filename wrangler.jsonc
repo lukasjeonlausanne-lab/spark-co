@@ -1,6 +1,6 @@
 // Cloudflare Workers settings for Spark & Co (free plan).
-// Secrets are not kept here: add NYLAS_API_KEY (and optionally GITHUB_MODELS_TOKEN, which is used instead of Workers AI)
-// in the Cloudflare dashboard under Settings → Variables and Secrets.
+// Secrets are not kept here: GOOGLE_CLIENT_SECRET (and later MS_CLIENT_SECRET; optionally GITHUB_MODELS_TOKEN,
+// which is used instead of Workers AI) are in the Cloudflare dashboard under Settings → Variables and Secrets.
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "spark",
@@ -19,12 +19,10 @@
     "MAINTENANCE": "off",
     // The main address; the app for it is built at startup. Sign-in still works on any address.
     "SITE_URL": "https://spark.sparkandco.workers.dev",
-    // Sign-in: "direct" uses Spark's own Google (and later Microsoft) registrations instead of Nylas.
+    // Sign-in: "direct" uses Spark's own Google (and later Microsoft) registrations. (Nylas is no longer used.)
     // GOOGLE_CLIENT_SECRET (and MS_CLIENT_SECRET) are secrets in the Cloudflare dashboard.
     "SIGN_IN": "direct",
-    "GOOGLE_CLIENT_ID": "452199709318-eg2kf84fr766hp6t7no8gnr7drp20dtv.apps.googleusercontent.com",
-    "NYLAS_CLIENT_ID": "7ff95316-35ff-4330-8aaa-3bbace4b520b",
-    "NYLAS_API_URI": "https://api.us.nylas.com"
+    "GOOGLE_CLIENT_ID": "452199709318-eg2kf84fr766hp6t7no8gnr7drp20dtv.apps.googleusercontent.com"
   },
   // Cloudflare Workers AI: Spark's free AI (daily allowance, no key). Set WORKERS_AI to "off" to stop using it.
   "ai": { "binding": "AI" },

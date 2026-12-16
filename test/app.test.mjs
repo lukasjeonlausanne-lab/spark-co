@@ -427,3 +427,17 @@ test('direct sign-in: personal Outlook accounts allowed, Teams off unless asked 
   assert.equal(nylasConfig({ NYLAS_API_KEY: 'k', NYLAS_CLIENT_ID: 'c' }).enabled, true);
   assert.equal(nylasConfig({ NYLAS_API_KEY: 'k', NYLAS_CLIENT_ID: 'c', SIGN_IN: 'direct' }).enabled, false);
 });
+
+test('without SESSION_SECRET the cookie key comes from the Google secret, so every server agrees', async () => {
+  const mk = () => createApp({ BASE_URL: 'https://spark.example', GOOGLE_CLIENT_ID: 'g', GOOGLE_CLIENT_SECRET: 'google-secret-value' }).listen(0);
+  const a = mk();
+  const ra = await realFetch(`http://127.0.0.1:${a.address().port}/api/account/signup`, { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://spark.example' }, body: JSON.stringify({ email: 'k@example.com', key: 'k'.repeat(43) }) });
+  const cookie = ra.headers.getSetCookie().map((c) => c.split(';')[0]).filter((c) => !c.endsWith('=')).join('; ');
+  a.close();
+  // A second server (another Cloudflare instance) can read the same session cookie.
+  const b = mk();
+  const rb = await realFetch(`http://127.0.0.1:${b.address().port}/api/brief`, { method: 'POST', headers: { 'content-type': 'application/json', origin: 'https://spark.example', cookie }, body: '{}' });
+  b.close();
+  assert.equal((await rb.json()).error, 'no_accounts', 'signed in, just nothing connected');
+  initKey(env.SESSION_SECRET); // put the shared test key back for the other tests
+});
