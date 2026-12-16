@@ -253,7 +253,7 @@ test('the deep health check asks the AI and reports a failure as 503', async () 
   assert.equal(j.ai.main.ok, true);
   assert.equal(j.ai.backup.ok, true);
   const quick = await (await realFetch(`${withWorkers}/healthz`)).json();
-  assert.deepEqual(quick, { ok: true });
+  assert.deepEqual(quick, { ok: true, maintenance: false });
   workersMode = 'down';
   const fresh = start({ ...base, AI: fakeAI });
   const bad = await realFetch(`${fresh}/healthz?deep=1`);
