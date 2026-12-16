@@ -60,7 +60,7 @@ export function createApp(env = process.env, opts = {}) {
     if (NYL.enabled) p.enabled = true;
   }
   const COVERS = {
-    microsoft: NYL.enabled ? 'Outlook · Calendar' : 'Outlook · Calendar · Teams',
+    microsoft: !NYL.enabled && PROV.microsoft.teams ? 'Outlook · Calendar · Teams' : 'Outlook · Calendar',
     google: 'Gmail · Calendar',
   };
   const AI = aiConfig(env);
@@ -426,7 +426,7 @@ export function createApp(env = process.env, opts = {}) {
           return;
         }
       } else part = id === 'microsoft'
-        ? await readMicrosoft(a.token, { tz, mailSince: since, calStart: calRange.start, calEnd: calRange.end, chatSince: since, myName: a.account.name })
+        ? await readMicrosoft(a.token, { tz, mailSince: since, calStart: calRange.start, calEnd: calRange.end, chatSince: since, myName: a.account.name, teams: PROV.microsoft.teams })
         : await readGoogle(a.token, { tz, mailDays: wide ? 3 : 1, calStart: calRange.start, calEnd: calRange.end });
       data.mail.push(...part.mail);
       data.events.push(...part.events);
@@ -434,6 +434,23 @@ export function createApp(env = process.env, opts = {}) {
       data.notes.push(...part.notes);
     }));
     return { data, expired };
+  }
+
+  // Everything that came in, newest first, so people can see exactly what arrived: each email
+  // and message with where it came from, who sent it and when. (The AI summary picks from these.)
+  function feedOf(data) {
+    const cut = (v, n) => String(v ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+    const items = [
+      ...data.mail.map((m) => ({
+        kind: 'mail', app: cut(m.source, 30), from: cut(m.from, 80), title: cut(m.subject, 140), text: cut(m.preview, 160),
+        at: Number(m.at) || 0, unread: Boolean(m.unread), important: Boolean(m.important || m.starred || m.flagged),
+      })),
+      ...data.chats.map((c) => ({
+        kind: 'chat', app: cut(c.source, 30), from: cut(c.from, 80), title: c.chat && c.chat !== c.from ? cut(c.chat, 60) : '',
+        text: cut(c.preview, 160), at: Number(c.at) || 0, unread: false, important: false,
+      })),
+    ];
+    return items.sort((a, b) => b.at - a.at).slice(0, 80);
   }
 
   function readRequest(req) {
@@ -473,7 +490,7 @@ export function createApp(env = process.env, opts = {}) {
       }
     }
     // "by" names the AI that wrote this summary, or is empty when the built-in assistant did.
-    res.json({ brief: summary || localSummary(data, r), by: summary ? AI.name : '', accounts: accountsAfter(req, res) });
+    res.json({ brief: summary || localSummary(data, r), by: summary ? AI.name : '', feed: feedOf(data), events: data.events.length, accounts: accountsAfter(req, res) });
   });
 
   app.post('/api/ask', sameOrigin, needUser, limited('ask', 120), async (req, res) => {
@@ -542,7 +559,7 @@ export function createApp(env = process.env, opts = {}) {
       .replaceAll('{{BASE}}', escapeHtml(BASE))
       .replaceAll('{{AI_USE}}', AI_TEXT[AI.kind].use)
       .replaceAll('{{AI_SECTION}}', AI_TEXT[AI.kind].section)
-      .replaceAll('{{MS_TEAMS}}', NYL.enabled ? '' : ' and Microsoft Teams chats')
+      .replaceAll('{{MS_TEAMS}}', !NYL.enabled && PROV.microsoft.teams ? ' and Microsoft Teams chats' : '')
       .replaceAll('{{VIA}}', NYL.enabled
         ? '<p>Signing in and reading are handled by <a href="https://www.nylas.com/privacy-policy/" rel="noopener">Nylas, Inc.</a>, a service that connects to Microsoft and Google for Spark. Your email and calendar pass through Nylas on their way to Spark.</p>'
         : '')

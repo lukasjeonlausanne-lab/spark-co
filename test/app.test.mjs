@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 const env = {
   SESSION_SECRET: 'test-secret-'.padEnd(48, 'x'),
   BASE_URL: 'http://localhost:3999',
-  MS_CLIENT_ID: 'ms-client', MS_CLIENT_SECRET: 'ms-secret',
+  MS_CLIENT_ID: 'ms-client', MS_CLIENT_SECRET: 'ms-secret', MS_TEAMS: 'on', MS_TENANT: 'organizations',
   GOOGLE_CLIENT_ID: 'g-client', GOOGLE_CLIENT_SECRET: 'g-secret',
   AZURE_OPENAI_ENDPOINT: 'https://spark-test.openai.azure.com/',
   AZURE_OPENAI_API_KEY: 'azure-key', AZURE_OPENAI_DEPLOYMENT: 'spark-model',
@@ -414,4 +414,16 @@ test('the sign-in page and theme files are served', async () => {
   for (const page of ['/', '/login', '/privacy', '/terms', '/it', '/apps', '/android']) {
     assert.ok((await (await realFetch(local + page)).text()).includes('/theme.js'), `${page} has the light/dark switch`);
   }
+});
+
+test('direct sign-in: personal Outlook accounts allowed, Teams off unless asked for, Nylas off with SIGN_IN=direct', async () => {
+  const { providers } = await import('../lib/providers.js');
+  const { nylasConfig } = await import('../lib/nylas.js');
+  const p = providers({ MS_CLIENT_ID: 'a', MS_CLIENT_SECRET: 'b', GOOGLE_CLIENT_ID: 'c', GOOGLE_CLIENT_SECRET: 'd' });
+  assert.match(p.microsoft.authUrl, /login\.microsoftonline\.com\/common\//);
+  assert.doesNotMatch(p.microsoft.scope, /Chat\.Read/);
+  assert.match(p.microsoft.scope, /Mail\.Read Calendars\.Read/);
+  assert.doesNotMatch(p.microsoft.scope + p.google.scope, /ReadWrite|Send|gmail\.modify|auth\/calendar(?!\.readonly)/);
+  assert.equal(nylasConfig({ NYLAS_API_KEY: 'k', NYLAS_CLIENT_ID: 'c' }).enabled, true);
+  assert.equal(nylasConfig({ NYLAS_API_KEY: 'k', NYLAS_CLIENT_ID: 'c', SIGN_IN: 'direct' }).enabled, false);
 });

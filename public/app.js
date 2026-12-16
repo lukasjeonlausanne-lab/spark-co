@@ -95,13 +95,6 @@ for (const h of document.querySelectorAll('[data-split]')) split(h);
 /* ---------- small helpers ---------- */
 function setState(text, mode) { $('#state').textContent = text || ''; document.body.classList.toggle('thinking', mode === 'thinking'); }
 function help(text) { const h = $('#help'); if (!text) { h.hidden = true; return; } h.textContent = text; h.hidden = false; }
-function countTo(el, n) {
-  n = Math.max(0, Math.round(Number(n) || 0));
-  if (reduce) { el.textContent = n; return; }
-  const t0 = performance.now(), from = Number(el.textContent) || 0;
-  const step = (t) => { const k = Math.min(1, (t - t0) / 900); el.textContent = Math.round(from + (n - from) * (1 - (1 - k) ** 3)); if (k < 1) requestAnimationFrame(step); };
-  requestAnimationFrame(step);
-}
 function dateLine() {
   $('#dateL').textContent = new Date().toLocaleDateString(I18N.locale, { weekday: 'long', day: 'numeric', month: 'long' }) + ' — ' + T('Your personal assistant');
 }
@@ -146,7 +139,7 @@ async function phoneMessages() {
 }
 const greetWord = () => { const h = new Date().getHours(); return h < 5 || h >= 18 ? 'evening.' : h < 12 ? 'morning.' : 'afternoon.'; };
 const GREET_ID = { 'morning.': 'g_m', 'afternoon.': 'g_a', 'evening.': 'g_e' };
-const idleLine = () => T(linked().length || phoneActive() ? 'Press the spark. Your assistant will read your day.' : 'Connect your accounts below, then press the spark.');
+const idleLine = () => T(linked().length || phoneActive() ? 'Press the blue button. Spark checks your mail, calendar and messages.' : 'Connect your mail below, then press the blue button.');
 
 /* ---------- accounts ---------- */
 function applyAccounts(acc) {
@@ -271,6 +264,68 @@ function setHeadline(text) {
   h.classList.add('mask'); h.classList.remove('in'); void h.offsetWidth;
   if (!document.getElementById('pre')) requestAnimationFrame(() => h.classList.add('in'));
 }
+/* ---------- what came in ---------- */
+// Every email and message from the last 24 hours, newest first: where it came from, who sent
+// it and when. The summary above picks from these; this list shows all of them.
+let feed = null, feedFilter = 'all', feedAll = false;
+const APP_COLORS = {
+  gmail: '#ea4335', outlook: '#2f7ae5', kakaotalk: '#f7d600', whatsapp: '#25d366', 'whatsapp business': '#25d366',
+  line: '#06c755', instagram: '#e1306c', messenger: '#0a7cff', telegram: '#2aabee', wechat: '#07c160', viber: '#7360f2',
+  messages: '#1a73e8', 'google messages': '#1a73e8', 'samsung messages': '#3e91ff', 'text messages': '#8e8e93',
+  teams: '#6264a7', 'microsoft teams': '#6264a7', discord: '#5865f2', slack: '#e01e5a',
+};
+const appName = (a) => ({ messages: 'Google Messages', 'text messages': T('Text messages') }[String(a).toLowerCase()] || a);
+function ago(at) {
+  if (!at) return '';
+  const diff = Date.now() - at, min = Math.round(diff / 60000);
+  try {
+    const rtf = new Intl.RelativeTimeFormat(I18N.locale, { numeric: 'always', style: 'short' });
+    if (min < 60) return rtf.format(-Math.max(1, min), 'minute');
+    if (min < 12 * 60) return rtf.format(-Math.round(min / 60), 'hour');
+  } catch { /* older browser: show the time */ }
+  const d = new Date(at), same = d.toDateString() === new Date().toDateString();
+  const time = d.toLocaleTimeString(I18N.locale, { hour: 'numeric', minute: '2-digit' });
+  return same ? time : `${d.toLocaleDateString(I18N.locale, { weekday: 'short' })} ${time}`;
+}
+function renderFeed(list) {
+  const el = $('#feed');
+  if (!el) return;
+  const items = Array.isArray(list) ? list : [];
+  const mail = items.filter((x) => x.kind === 'mail').length;
+  $('#cAll').textContent = list ? items.length : '–';
+  $('#cMail').textContent = list ? mail : '–';
+  $('#cChat').textContent = list ? items.length - mail : '–';
+  for (const b of document.querySelectorAll('#chips button')) b.setAttribute('aria-pressed', String(b.dataset.f === feedFilter));
+  if (!list) {
+    el.innerHTML = `<li class="nf-empty">${esc(T('Press the blue button, and every email and message that came in shows up here.'))}</li>`;
+    $('#moreB').hidden = true;
+    return;
+  }
+  const shown = items.filter((x) => feedFilter === 'all' || x.kind === feedFilter);
+  const max = feedAll ? shown.length : 8;
+  el.innerHTML = shown.slice(0, max).map((x, i) => {
+    const name = appName(x.app || (x.kind === 'mail' ? 'Email' : 'Messages'));
+    const c = APP_COLORS[String(x.app).toLowerCase()] || '';
+    return `<li class="ni" style="--d:${Math.min(i, 10) * 0.04}s">`
+      + `<span class="app"${c ? ` style="--c:${c}"` : ''}><i aria-hidden="true"></i>${esc(name)}</span>`
+      + `<time${x.at ? ` datetime="${new Date(x.at).toISOString()}"` : ''}>${esc(ago(x.at))}</time>`
+      + `<div class="bd"><span class="who">${esc(x.from || T('Someone'))}</span>${x.title ? `<span class="tt">${esc(x.title)}</span>` : ''}`
+      + `${x.unread ? `<span class="nw" title="${esc(T('Unread'))}"><span class="sr">${esc(T('Unread'))}</span></span>` : ''}`
+      + `${x.important ? `<span class="imp">${esc(T('Important'))}</span>` : ''}`
+      + `${x.text ? `<small>${esc(x.text)}</small>` : ''}</div></li>`;
+  }).join('') || `<li class="nf-empty">${esc(T('Nothing new came in.'))}</li>`;
+  const more = shown.length - max;
+  $('#moreB').hidden = more <= 0;
+  $('#moreB').textContent = more > 0 ? TP('p_show_more', { n: more }) : '';
+}
+$('#chips').addEventListener('click', (e) => {
+  const b = e.target.closest('button[data-f]');
+  if (!b) return;
+  feedFilter = b.dataset.f; feedAll = false;
+  renderFeed(feed);
+});
+$('#moreB').addEventListener('click', () => { feedAll = true; renderFeed(feed); });
+
 function render(b) {
   brief = b;
   const none = (t) => `<li><b class="empty"><em>${esc(t)}</em></b></li>`;
@@ -279,7 +334,7 @@ function render(b) {
     setHeadline(prefs.name ? TP(GREET_ID[g] + '_n', { name: prefs.name }) : TP(GREET_ID[g]));
     $('#spoken').textContent = idleLine();
     $('#spkB').hidden = true;
-    for (const id of ['sMail', 'sMeet', 'sChat']) $('#' + id).textContent = '—';
+    renderFeed(null);
     $('#pri').innerHTML = `<li><span class="n">—</span><b class="empty"><em>${T('Nothing yet.')}</em></b><span class="ml"></span><small>${T('Your priorities appear once your assistant has read your day.')}</small></li>`;
     $('#sch').innerHTML = `<article class="ev"><span class="ml">${T('Today')}</span><span class="tm"><em>—</em></span><div><b>${T('Your day appears here.')}</b></div></article>`;
     $('#mailL').innerHTML = none(T('Nothing yet.')); $('#chat').innerHTML = none(T('Nothing yet.'));
@@ -289,13 +344,10 @@ function render(b) {
   setHeadline(b.headline);
   $('#spoken').textContent = b.spoken || '';
   $('#spkB').hidden = !canSpeak || !b.spoken;
-  const st = b.stats || {}, num = (v, f) => (v != null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : f);
-  countTo($('#sMail'), num(st.mail, (b.mail || []).length));
-  countTo($('#sMeet'), num(st.meetings, (b.schedule || []).length));
-  countTo($('#sChat'), num(st.chat, (b.chat || []).length));
+  renderFeed(feed);
   $('#pri').innerHTML = (b.priorities || []).slice(0, 6).map((p, i) => {
     const l = ['high', 'medium'].includes(p.level) ? p.level : '';
-    return `<li class="${l}" style="--d:${i * 0.08}s"><span class="n">${['i', 'ii', 'iii', 'iv', 'v', 'vi'][i]}.</span><b>${esc(p.title)}</b><span class="ml">${esc(p.when || '')}</span>${p.why ? `<small>${esc(p.why)}</small>` : ''}</li>`;
+    return `<li class="${l}" style="--d:${i * 0.08}s"><span class="n">${i + 1}</span><b>${esc(p.title)}</b><span class="ml">${esc(p.when || '')}</span>${p.why ? `<small>${esc(p.why)}</small>` : ''}</li>`;
   }).join('') || `<li><span class="n">—</span><b class="empty"><em>${T('All clear.')}</em></b></li>`;
   const nm = new Date().getHours() * 60 + new Date().getMinutes();
   const mins = (t) => { const m = /(\d{1,2}):(\d{2})/.exec(String(t || '')); return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
@@ -324,6 +376,7 @@ async function runBrief() {
   try {
     const j = await api('/api/brief', { tz, lang: prefs.lang, name: prefs.name, sources: src.map((s) => s.id), phone: await phoneMessages() }, ctl.signal);
     if (j.accounts) applyAccounts(j.accounts);
+    feed = Array.isArray(j.feed) ? j.feed : null; feedAll = false;
     render(j.brief);
     if ('by' in j) showBy(j.by);
     const notes = (j.brief.notes || []).join(' ');
