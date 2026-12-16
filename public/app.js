@@ -373,8 +373,18 @@ const langPrefixes = () => { const loc = I18N.locale.toLowerCase(); if (loc.star
 function voices() { const ps = langPrefixes(); return canSpeak ? speechSynthesis.getVoices().filter((v) => { const l = v.lang.toLowerCase().replace('_', '-'); return ps.some((p) => l.startsWith(p)); }) : []; }
 function pickVoice() { const list = voices(); return list.find((v) => v.voiceURI === prefs.voice) || list.find((v) => v.default) || list[0] || null; }
 function setSpeaking(on) { document.body.classList.toggle('speaking', on); $('#spkL').textContent = T(on ? 'Stop' : 'Listen'); }
+// In the Android app the phone's own voice reads aloud (the in-app browser has none).
+let nativeTalk = 0;
 function speak(text) {
-  if (!canSpeak || !text) return;
+  if (!text) return;
+  if (PHONE) {
+    phoneCall('speak', { text: String(text).slice(0, 2000), lang: I18N.locale, rate: prefs.rate });
+    setSpeaking(true);
+    clearTimeout(nativeTalk);
+    nativeTalk = setTimeout(() => setSpeaking(false), Math.min(60000, 1500 + String(text).length * 70 / (prefs.rate || 1)));
+    return;
+  }
+  if (!canSpeak) return;
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(String(text).slice(0, 2000));
   const v = pickVoice();
@@ -391,7 +401,8 @@ function fillVoices() {
   sel.value = voices().some((v) => v.voiceURI === prefs.voice) ? prefs.voice : '';
 }
 if (canSpeak) speechSynthesis.addEventListener?.('voiceschanged', fillVoices);
-$('#spkB').addEventListener('click', () => { if (document.body.classList.contains('speaking')) { speechSynthesis.cancel(); setSpeaking(false); return; } if (brief) speak(brief.spoken); });
+function hush() { if (PHONE) { phoneCall('stopSpeaking'); clearTimeout(nativeTalk); } else if (canSpeak) speechSynthesis.cancel(); setSpeaking(false); }
+$('#spkB').addEventListener('click', () => { if (document.body.classList.contains('speaking')) { hush(); return; } if (brief) speak(brief.spoken); });
 
 /* ---------- dictation (device speech recognition) ---------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;

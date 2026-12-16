@@ -5,3 +5,8 @@ node_modules/
 .dev.vars
 .wrangler/
 .wrangler-local.jsonc
+android/local.properties
+android/.gradle/
+android/build/
+android/app/build/
+android/*.jks

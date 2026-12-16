@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Spark</string>
+    <string name="listener_label">Spark · message summaries</string>
+    <string name="listener_description">Spark keeps the messages from the messaging apps you choose on this phone for 48 hours, and uses them only when you ask for a summary.</string>
+</resources>

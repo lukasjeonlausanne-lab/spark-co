@@ -177,9 +177,30 @@ lib/langs.js         the language list the server accepts
 lib/strings.js       server phrases copied from public/lang (npm run strings)
 worker.js            Cloudflare Workers entry point
 wrangler.jsonc       Cloudflare settings
+android/             Spark for Android (Kotlin): phone messages, sign-in handoff, voice
 public/              the website (index.html landing page, app.html and app.js assistant, privacy.html, terms.html, it.html for IT teams, manifest and icons for installing, og-image.jpg for link previews)
 test/                automated tests with simulated services
 ```
+
+## Android app (Spark for Android)
+
+The app lives in `android/` (Kotlin). It shows Spark's site and adds **phone messages**: with the person's permission it reads message notifications from KakaoTalk, WhatsApp, LINE, Instagram, Messenger, Telegram, SMS and others, keeps them on the phone for 48 hours, and sends them only with a summary or question. Sign-in opens in Chrome (Google blocks sign-in inside apps) and comes back through `sparkco://signed-in` with a sealed one-time ticket that only the app can redeem (it holds the matching key).
+
+**Build** (Java 17+, Android SDK with platform 36):
+
+```
+cd android
+gradle testDebugUnitTest assembleDebug      # tests + a debug build
+gradle assembleRelease                      # signed build, needs the key below
+```
+
+**Signing key.** Releases are signed with `spark-release.jks`, kept outside this repository. Put its path and passwords in `~/.gradle/gradle.properties` as `sparkStoreFile`, `sparkStorePassword`, `sparkKeyAlias`, `sparkKeyPassword`. Every update must use the same key, or phones refuse to install it over the old version. Keep a safe copy.
+
+**Release a new version.** Raise `versionCode` and `versionName` in `android/app/build.gradle.kts`, run `gradle assembleRelease`, copy `app/build/outputs/apk/release/app-release.apk` to `public/download/spark-android.apk`, and update the version, size and SHA-256 on `public/android.html`.
+
+**Before 2027: developer verification.** Google is rolling out a requirement that apps installed on certified Android phones come from verified developers (worldwide from 2027). Create an account in the Android Developer Console, verify your identity, and register the package name `co.sparkand.spark` with the signing key's SHA-256 fingerprint. Otherwise people will need Android's slower "advanced" install flow.
+
+**Notification access on Android 13+.** Android blocks notification access for apps installed outside an app store until the person allows it: Settings → Apps → Spark → ⋮ → Allow restricted settings. `/android` explains this in English and Korean. Publishing on Google Play would remove this step.
 
 ## Safety nets
 

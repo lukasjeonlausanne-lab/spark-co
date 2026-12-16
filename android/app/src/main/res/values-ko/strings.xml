@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Spark</string>
+    <string name="listener_label">Spark · 메시지 요약</string>
+    <string name="listener_description">Spark는 선택한 메신저 앱의 메시지를 이 휴대폰에 48시간 동안만 보관하고, 요약을 요청할 때만 사용합니다.</string>
+</resources>
