@@ -16,8 +16,8 @@ android {
         applicationId = "co.sparkand.spark"
         minSdk = 26
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
         // The one address the app trusts with phone messages and sign-in.
         buildConfigField("String", "SITE", "\"https://spark.sparkandco.workers.dev\"")
     }

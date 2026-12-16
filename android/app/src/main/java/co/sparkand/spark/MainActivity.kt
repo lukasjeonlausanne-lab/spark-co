@@ -34,6 +34,9 @@ import org.json.JSONObject
 class MainActivity : Activity() {
     companion object {
         const val ACTION_SIGNED_IN = "co.sparkand.spark.SIGNED_IN"
+        const val ACTION_OPEN = "co.sparkand.spark.OPEN"
+        /** Pages a sparkco://open link may show. */
+        val PAGES = setOf("app", "apps")
         private val SITE_URI: Uri = Uri.parse(BuildConfig.SITE)
     }
 
@@ -86,11 +89,21 @@ class MainActivity : Activity() {
         if (savedInstanceState != null) web.restoreState(savedInstanceState)
         else web.loadUrl(BuildConfig.SITE + "/app")
         handleSignIn(intent)
+        handleOpen(intent)
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         handleSignIn(intent)
+        handleOpen(intent)
+    }
+
+    /** sparkco://open?page=apps from the website: show that page of Spark. */
+    private fun handleOpen(intent: Intent?) {
+        if (intent?.action != ACTION_OPEN) return
+        val page = intent.getStringExtra("page")?.takeIf { it in PAGES } ?: return
+        intent.action = null
+        web.loadUrl("${BuildConfig.SITE}/$page")
     }
 
     override fun onResume() {
@@ -135,12 +148,33 @@ class MainActivity : Activity() {
         val args = m.optJSONObject("args") ?: JSONObject()
         when (m.optString("cmd")) {
             "status" -> {
+                // Every app Spark knows, with whether it is on this phone and linked, and its
+                // recent activity, for the Messaging apps page.
+                val access = hasAccess()
+                val now = System.currentTimeMillis()
+                val day = now - 24L * 60 * 60 * 1000
+                val recent = if (access) store.since(now - MessageStore.KEEP_MS) else emptyList()
+                val installed = Apps.installed(this).map { it.pkg }.toSet()
                 val apps = JSONArray()
-                Apps.installed(this).distinctBy { it.pkg }.forEach {
-                    apps.put(JSONObject().put("id", it.pkg).put("name", it.name).put("on", Apps.isOn(this, it.pkg)))
+                Apps.KNOWN.distinctBy { it.pkg }.forEach { a ->
+                    val mine = recent.filter { it.app == a.name }
+                    apps.put(JSONObject()
+                        .put("id", a.pkg).put("name", a.name)
+                        .put("installed", a.pkg in installed)
+                        .put("on", Apps.isOn(this, a.pkg))
+                        .put("count", mine.count { it.at >= day })
+                        .put("last", mine.maxOfOrNull { it.at } ?: 0L))
                 }
-                val day = System.currentTimeMillis() - 24L * 60 * 60 * 1000
-                answer(proxy, id, JSONObject().put("access", hasAccess()).put("apps", apps).put("count", if (hasAccess()) store.count(day) else 0))
+                answer(proxy, id, JSONObject()
+                    .put("access", access).put("apps", apps)
+                    .put("count", recent.count { it.at >= day })
+                    .put("version", BuildConfig.VERSION_NAME))
+            }
+            "openApp" -> {
+                val pkg = args.optString("id")
+                val launch = if (Apps.nameOf(pkg) != null) packageManager.getLaunchIntentForPackage(pkg) else null
+                if (launch != null) startActivity(launch)
+                answer(proxy, id, launch != null)
             }
             "messages" -> {
                 val arr = JSONArray()

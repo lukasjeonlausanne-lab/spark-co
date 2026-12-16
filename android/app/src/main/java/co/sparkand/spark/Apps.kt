@@ -19,7 +19,7 @@ object Apps {
         KnownApp("com.viber.voip", "Viber", true),
         KnownApp("com.google.android.apps.messaging", "Messages", true),
         KnownApp("com.samsung.android.messaging", "Samsung Messages", true),
-        KnownApp("com.android.mms", "Messages", true),
+        KnownApp("com.android.mms", "Text messages", true),
         KnownApp("com.discord", "Discord", false),
         KnownApp("com.Slack", "Slack", false),
         KnownApp("com.microsoft.teams", "Microsoft Teams", false),

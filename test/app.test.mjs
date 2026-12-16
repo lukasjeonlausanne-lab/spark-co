@@ -256,3 +256,24 @@ test('the IT page lists the read-only permissions in English and Korean', async 
     assert.ok(!/Mail\.ReadWrite|gmail\.modify|Mail\.Send/.test(html));
   } finally { server.close(); }
 });
+
+test('the Messaging apps page serves, links the Android app, and every string it uses is translated', async () => {
+  const server = createApp({ SESSION_SECRET: 'apps-page-test-'.padEnd(48, 'x'), BASE_URL: 'https://spark.example' }).listen(0);
+  try {
+    const base = `http://127.0.0.1:${server.address().port}`;
+    const res = await realFetch(`${base}/apps`);
+    const html = await res.text();
+    assert.equal(res.status, 200, html.slice(0, 300));
+    for (const s of ['id="inApp"', 'id="onAndroid"', 'id="onComputer"', '/download/spark-android.apk', 'package=co.sparkand.spark', 'scheme=sparkco', '/apps.js', '<svg class="qr"']) assert.ok(html.includes(s), s);
+    const js = await (await realFetch(`${base}/apps.js`)).text();
+    for (const cmd of ["'status'", "'setApp'", "'openAccess'", "'openApp'", "'clear'"]) assert.ok(js.includes(cmd), cmd);
+    // Every English text the page and its script use has an id, and every language has it.
+    const i18n = await (await realFetch(`${base}/i18n.js`)).text();
+    const ids = JSON.parse(i18n.match(/const IDS = (\{.*?\});/)[1]);
+    const used = [...js.matchAll(/\bT\('([^']+)'\)/g)].map((m) => m[1]);
+    for (const en of used) assert.ok(ids[en], `no id for "${en}"`);
+    const ko = await (await realFetch(`${base}/lang/ko.json`)).json();
+    for (const en of used) assert.ok(ko[ids[en]], `no Korean for "${en}"`);
+    for (const id of ['p_today', 'p_last']) assert.ok(ko[id], id);
+  } finally { server.close(); }
+});

@@ -134,6 +134,7 @@ if (PHONE) {
 }
 async function phoneRefresh() {
   const st = await phoneCall('status');
+  phone.on = store.get('phoneOn', true); // the Messaging apps page can change it
   if (st) Object.assign(phone, { access: Boolean(st.access), apps: Array.isArray(st.apps) ? st.apps : [], count: Number(st.count) || 0 });
   renderSources();
 }
@@ -142,12 +143,6 @@ async function phoneMessages() {
   if (!phoneActive()) return undefined;
   const list = await phoneCall('messages');
   return Array.isArray(list) ? list : undefined;
-}
-function tapPhone() {
-  if (!phone.access) { phoneCall('openAccess'); return; }
-  phone.on = !phone.on;
-  store.set('phoneOn', phone.on);
-  renderSources();
 }
 const greetWord = () => { const h = new Date().getHours(); return h < 5 || h >= 18 ? 'evening.' : h < 12 ? 'morning.' : 'afternoon.'; };
 const GREET_ID = { 'morning.': 'g_m', 'afternoon.': 'g_a', 'evening.': 'g_e' };
@@ -176,7 +171,7 @@ function renderSources() {
     // Connected accounts get their own Disconnect button, which asks for a second tap first.
     const dc = on ? `<button type="button" class="lnk danger dc" data-dc="${s.id}" aria-label="${esc(s.name)}: ${esc(T('Disconnect'))}">${T('Disconnect')}</button>` : '';
     return `<div class="srcbox">${card}${dc}</div>`;
-  }).join('') + (PHONE ? phoneCard() : '');
+  }).join('') + appsCard();
   const off = SOURCES.filter((s) => S[s.id].state === 'unavailable');
   $('#warn').textContent = off.length === SOURCES.length ? T('Sign-in is not set up on this server yet') : '';
   $('#warn').hidden = !$('#warn').textContent;
@@ -184,11 +179,12 @@ function renderSources() {
   if (!brief) $('#spoken').textContent = idleLine();
   renderAccList();
 }
-function phoneCard() {
-  const label = !phone.access ? T('Allow notification access') : phone.on ? TP('p_phone_n', { n: phone.count }) : T('Paused');
-  const cls = ['src', phone.access ? 'on' : '', phone.access && !phone.on ? 'off' : ''].filter(Boolean).join(' ');
-  const cursor = T(!phone.access ? 'CONNECT' : phone.on ? 'PAUSE' : 'RESUME');
-  return `<div class="srcbox"><button class="${cls}" data-phone="1" data-cursor="${cursor}" aria-label="${esc(T('Phone messages'))}: ${esc(label)}"><b>${esc(T('Phone messages'))}</b><span class="ml st"><i></i>${esc(label)}</span></button></div>`;
+// Chat apps on the phone have their own page, /apps. Inside Spark for Android the card shows
+// how many messages there are; elsewhere it leads to the Android app.
+function appsCard() {
+  const label = !PHONE ? T('Android app') : !phone.access ? T('Allow notification access') : phone.on ? TP('p_phone_n', { n: phone.count }) : T('Paused');
+  const cls = ['src', PHONE && phone.access ? 'on' : '', PHONE && phone.access && !phone.on ? 'off' : ''].filter(Boolean).join(' ');
+  return `<div class="srcbox"><a class="${cls}" href="/apps" data-cursor="${esc(T('OPEN'))}" aria-label="${esc(T('Messaging apps'))}: ${esc(label)}"><b>${esc(T('Messaging apps'))}</b><span class="ml st"><i></i>${esc(label)}</span></a></div>`;
 }
 function renderAccList() {
   const box = $('#accList');
@@ -201,14 +197,10 @@ function renderAccList() {
         : `<a class="lnk" href="/auth/${s.id}">${T('Connect')} <span aria-hidden="true">→</span></a>`;
     const sub = st.state === 'linked' ? (st.email || st.name || T('Connected')) : T(s.covers);
     return `<div class="it"><span>${esc(s.name)}<small>${esc(sub)}</small></span>${right}</div>`;
-  }).join('') + (PHONE ? phoneSettings() : '');
+  }).join('') + appsSetting();
 }
-function phoneSettings() {
-  const head = `<div class="it"><span>${esc(T('Phone messages'))}<small>${esc(phone.access ? TP('p_phone_n', { n: phone.count }) : T('Allow notification access'))}</small></span>${phone.access
-    ? `<button type="button" class="lnk danger" data-phone-clear>${esc(T('Clear phone messages'))}</button>`
-    : `<button type="button" class="lnk" data-phone-access>${esc(T('Allow notification access'))}</button>`}</div>`;
-  const apps = phone.access ? phone.apps.map((a) => `<label class="it"><span>${esc(a.name)}</span><input class="tg" type="checkbox" data-phone-app="${esc(a.id)}" ${a.on ? 'checked' : ''}></label>`).join('') : '';
-  return head + apps;
+function appsSetting() {
+  return `<div class="it"><span>${esc(T('Messaging apps'))}<small>${esc(T('KakaoTalk, WhatsApp, LINE and more'))}</small></span><a class="lnk" href="/apps">${esc(T('Manage'))} <span class="ar" aria-hidden="true">→</span></a></div>`;
 }
 // Who wrote the latest summary or answer: an AI service, or the built-in assistant.
 function showBy(name) {
@@ -425,7 +417,6 @@ mic.addEventListener('click', () => {
 /* ---------- events ---------- */
 $('#goB').addEventListener('click', runBrief);
 $('#srcs').addEventListener('click', (e) => {
-  if (e.target.closest('button[data-phone]')) { tapPhone(); return; }
   const d = e.target.closest('button[data-dc]');
   if (d) { armDisconnect(d); return; }
   const b = e.target.closest('button[data-c]');
@@ -492,12 +483,6 @@ sheet.addEventListener('click', (e) => {
   if (e.target === sheet) closeSheet();
   const d = e.target.closest('button[data-dc]');
   if (d) armDisconnect(d);
-  if (e.target.closest('button[data-phone-access]')) phoneCall('openAccess');
-  if (e.target.closest('button[data-phone-clear]')) phoneCall('clear').then(() => { help(T('Phone messages cleared')); phoneRefresh(); });
-});
-sheet.addEventListener('change', (e) => {
-  const t = e.target.closest('input[data-phone-app]');
-  if (t) phoneCall('setApp', { id: t.dataset.phoneApp, on: t.checked }).then(phoneRefresh);
 });
 $('#nameI').addEventListener('input', () => { clearTimeout(nameT); nameT = setTimeout(() => { setPref('name', $('#nameI').value.trim()); if (!brief) render(null); }, 350); });
 $('#autoC').addEventListener('change', (e) => setPref('auto', e.target.checked));

@@ -48,7 +48,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Chrome returns here after sign-in (sparkco://signed-in). -->
+        <!-- Spark links from Chrome: sparkco://signed-in after sign-in, sparkco://open?page=apps from the website. -->
         <activity
             android:name=".SignInReturnActivity"
             android:exported="true"
@@ -59,6 +59,12 @@
                 <category android:name="android.intent.category.DEFAULT" />
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="sparkco" android:host="signed-in" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="sparkco" android:host="open" />
             </intent-filter>
         </activity>
 

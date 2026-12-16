@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en" class="i18n-wait">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Messaging apps · Spark &amp; Co</title>
+<meta name="description" content="Link KakaoTalk, WhatsApp, LINE, Instagram and other chat apps to Spark with Spark for Android.">
+<meta name="theme-color" content="#0a0a0a">
+<link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
+<link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png?v=3">
+<link rel="icon" type="image/png" sizes="192x192" href="/favicon.png?v=3">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
+<link rel="manifest" href="/manifest.webmanifest">
+<meta property="og:title" content="Messaging apps · Spark &amp; Co">
+<meta property="og:description" content="Link KakaoTalk, WhatsApp, LINE, Instagram and other chat apps to Spark with Spark for Android.">
+<meta property="og:image" content="https://spark.sparkandco.workers.dev/og-image.jpg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;1,400;1,500&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#0a0a0a;--ink:#f4f4f2;--soft:rgba(244,244,242,.82);--dim:rgba(244,244,242,.58);--faint:rgba(244,244,242,.42);--hair:rgba(244,244,242,.14);--blue:#1044fc;--blue2:#6f8cff;--red:#ff6b6b;--serif:"Cormorant Garamond","Times New Roman",serif;--sans:"Inter",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;--ease:cubic-bezier(.2,.7,.1,1)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+html.i18n-wait body{visibility:hidden;animation:i18nshow 0s 1.5s forwards}
+@keyframes i18nshow{to{visibility:visible}}
+html:lang(ko){word-break:keep-all}
+body{margin:0;background:var(--bg);color:var(--ink);font:300 17px/1.7 var(--sans);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+main{max-width:720px;margin:0 auto;padding:max(28px,env(safe-area-inset-top)) 24px max(72px,env(safe-area-inset-bottom))}
+a{color:var(--blue2)}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible{outline:2px solid var(--blue2);outline-offset:3px;border-radius:4px}
+.ml{font:500 11px/1.4 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--dim);text-decoration:none}
+html.nolatin .ml,html.nolatin .lnk,html.nolatin .dl{letter-spacing:.04em;text-transform:none}
+html.rtl *{letter-spacing:0!important}
+html.rtl .ar{display:inline-block;transform:scaleX(-1)}
+header{display:flex;justify-content:space-between;align-items:center;gap:16px;padding-bottom:56px}
+header img{height:30px;width:auto;display:block}
+header .ml{min-height:44px;display:inline-flex;align-items:center}
+h1{font:500 clamp(52px,10vw,92px)/.98 var(--serif);letter-spacing:-.025em;margin:14px 0 18px}
+h1 em{font-style:italic;font-weight:400}
+html.nolatin h1{letter-spacing:-.01em;line-height:1.15}html.nolatin em{font-style:normal}
+.lede{font-size:19px;color:var(--soft);max-width:34em;margin:0 0 44px}
+h2{margin:44px 0 6px}
+.small{font-size:14px;line-height:1.6;color:var(--dim)}
+/* rows */
+.row{display:flex;align-items:center;justify-content:space-between;gap:16px;min-height:72px;padding:14px 0;border-bottom:1px solid var(--hair)}
+.row:first-child{border-top:1px solid var(--hair)}
+.row .nm{display:block;flex:1}
+.row b{display:block;font:500 26px/1.15 var(--serif);color:var(--ink);transition:color .4s var(--ease)}
+.row small{display:flex;flex-wrap:wrap;align-items:center;gap:0 6px;font:400 13px/1.5 var(--sans);color:var(--dim);margin-top:4px}
+.row small i{width:6px;height:6px;border-radius:50%;border:1px solid var(--faint);flex:none}
+.row.on small i{background:var(--blue);border-color:var(--blue)}
+.row.wait small i{border-color:var(--blue2)}
+.row:not(.on) b{color:var(--faint)}
+.row .acts{display:flex;align-items:center;gap:18px;flex:none}
+.list.dim .row b{color:var(--faint)}
+.tg{appearance:none;-webkit-appearance:none;width:46px;height:26px;border-radius:99px;border:1px solid var(--hair);position:relative;cursor:pointer;margin:0;flex:none;transition:background .4s,border-color .4s}
+.tg::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--faint);transition:transform .4s var(--ease),background .4s}
+.tg:checked{background:var(--blue);border-color:var(--blue)}.tg:checked::after{transform:translateX(20px);background:#fff}
+html.rtl .tg:checked::after{transform:translateX(-20px)}html.rtl .tg::after{left:auto;right:3px}
+.lnk{font:500 11px/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--ink);min-height:44px;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.lnk.danger{color:var(--red)}
+.lnk.blue{color:var(--blue2)}
+/* access step */
+.step{border:1px solid var(--hair);border-radius:18px;padding:22px 24px;margin-bottom:28px}
+.step.ok{border-color:rgba(111,140,255,.35);background:rgba(16,68,252,.06)}
+.step .head{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}
+.step b{font:500 26px/1.15 var(--serif)}
+.step p{margin:8px 0 0;color:var(--soft);font-size:15px}
+.step .okmark{display:inline-flex;align-items:center;gap:8px;color:var(--blue2)}
+.step .okmark i{width:8px;height:8px;border-radius:50%;background:var(--blue)}
+.pill{display:inline-flex;align-items:center;gap:10px;background:var(--blue);color:#fff;border-radius:99px;padding:0 22px;min-height:46px;font:500 12px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;text-decoration:none;transition:background .3s}
+.pill:hover{background:#2a5bff}
+html.nolatin .pill{letter-spacing:.04em;text-transform:none;font-size:14px}
+.master{margin-bottom:8px}
+.row.master b{font-size:22px;color:var(--ink)}
+details{margin-top:28px}
+summary{cursor:pointer;list-style:none;min-height:44px;display:flex;align-items:center;gap:10px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";font:300 18px/1 var(--sans);color:var(--dim)}
+details[open] summary::after{content:"\2212"}
+details .row b{font-size:22px;color:var(--faint)}
+.foot{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:24px}
+.note{border:1px solid rgba(111,140,255,.4);background:rgba(16,68,252,.08);border-radius:14px;padding:14px 18px;margin:18px 0 0;font-size:14px;color:var(--soft)}
+#say{min-height:1.6em;margin:6px 0 0;color:var(--blue2)}
+/* outside the app */
+.card{border:1px solid var(--hair);border-radius:22px;padding:28px;margin-bottom:28px}
+.card p{margin:0 0 18px;color:var(--soft)}
+.dl{display:inline-flex;align-items:center;gap:12px;background:var(--blue);color:#fff;text-decoration:none;border-radius:99px;padding:0 26px;min-height:52px;font:500 13px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;transition:background .3s}
+.dl:hover{background:#2a5bff}
+.card .more{display:flex;flex-wrap:wrap;gap:4px 26px;margin-top:10px}
+.qrcard{display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:center}
+.qr{width:168px;height:168px;display:block;border-radius:10px}
+.qrcard p{margin:0 0 6px}
+@media (max-width:520px){.qrcard{grid-template-columns:1fr}.qr{width:150px;height:150px}}
+.chips{display:flex;flex-wrap:wrap;gap:10px;list-style:none;padding:0;margin:16px 0 0}
+.chips li{border:1px solid var(--hair);border-radius:99px;padding:8px 16px;font-size:14px;color:var(--soft)}
+.privacy{margin-top:28px;padding-top:22px;border-top:1px solid var(--hair)}
+footer{display:flex;flex-wrap:wrap;align-items:center;gap:6px 24px;margin-top:40px}
+footer .ml{min-height:44px;display:inline-flex;align-items:center}
+.langsel{appearance:none;-webkit-appearance:none;background:transparent url("data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 width=%2710%27 height=%276%27%3E%3Cpath d=%27M1 1l4 4 4-4%27 fill=%27none%27 stroke=%27%23f4f4f2%27/%3E%3C/svg%3E") no-repeat right 12px center;border:1px solid var(--hair);border-radius:99px;color:var(--ink);font:400 14px/1 var(--sans);padding:0 30px 0 14px;min-height:40px;cursor:pointer;width:190px;margin-inline-start:auto}
+html.rtl .langsel{background-position:left 12px center;padding:0 14px 0 30px}
+.rv{animation:rise .9s var(--ease) both}
+@keyframes rise{from{opacity:0;transform:translateY(14px)}}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<header><a href="/app" aria-label="Back to Spark"><img src="/logo-dark.webp" alt="Spark &amp; Co" width="64" height="30"></a><a class="ml" href="/app"><span class="ar" aria-hidden="true">←</span>&nbsp;<span>Back to Spark</span></a></header>
+
+<span class="ml">Spark for Android</span>
+<h1><em>Messaging apps</em></h1>
+<p class="lede">Link the chat apps on your phone. Spark adds their new messages to your summary, next to your mail and calendar.</p>
+
+<!-- Inside Spark for Android: the app adds window.SparkPhone on this address. -->
+<section id="inApp" hidden>
+  <div class="step" id="access">
+    <div class="head">
+      <b>Notification access</b>
+      <button type="button" class="pill" id="accessBtn">Allow notification access</button>
+      <span class="okmark ml" id="accessOk" hidden><i aria-hidden="true"></i><span>Allowed</span></span>
+    </div>
+    <p>Android shows Spark the message notifications on your phone. Spark can’t open your chats, see older messages or send anything.</p>
+    <p class="small" id="restricted">Switch greyed out? Open Settings → Apps → Spark → ⋮ → Allow restricted settings, then try again.</p>
+  </div>
+
+  <label class="row master"><span class="nm"><b>Use phone messages in summaries</b></span><input class="tg" type="checkbox" id="master"></label>
+
+  <h2 class="ml">On this phone</h2>
+  <div class="list" id="appList" aria-live="polite"></div>
+  <p class="small" id="none" hidden>No supported chat apps on this phone yet.</p>
+  <p class="note" id="update" hidden>Update Spark for Android to see messages for each app. <a href="/android">Spark for Android</a></p>
+
+  <details id="others" hidden><summary class="ml">Not on this phone</summary><div class="list" id="otherList"></div></details>
+
+  <div class="foot"><span class="small" id="countLine"></span><button type="button" class="lnk danger" id="clearBtn">Clear phone messages</button></div>
+  <p class="small" id="say" role="status"></p>
+</section>
+
+<!-- Everywhere else -->
+<section id="outApp" hidden>
+  <div class="card rv" id="onAndroid" hidden>
+    <p>Linking chat apps happens in Spark for Android.</p>
+    <a class="dl" href="/download/spark-android.apk" download>Download for Android <span aria-hidden="true">↓</span></a>
+    <div class="more">
+      <a class="lnk blue" id="openInApp" href="intent://open?page=apps#Intent;scheme=sparkco;package=co.sparkand.spark;S.browser_fallback_url=https%3A%2F%2Fspark.sparkandco.workers.dev%2Fandroid;end">Already installed? Open in Spark</a>
+      <a class="lnk" href="/android">Install steps</a>
+    </div>
+  </div>
+  <div class="card rv" id="onIphone" hidden>
+    <p>iPhone can’t link chat apps: Apple doesn’t let apps read other apps’ notifications. Your mail and calendar still work in Spark.</p>
+    <a class="dl" href="/app">Open Spark <span class="ar" aria-hidden="true">→</span></a>
+  </div>
+  <div class="card qrcard rv" id="onComputer" hidden>
+    <svg class="qr" viewBox="-2 -2 33 33" role="img" aria-label="QR code" shape-rendering="crispEdges"><rect x="-2" y="-2" width="33" height="33" rx="1.5" fill="#f4f4f2"/><path fill="#0a0a0a" d="M0 0h7v1h-7zM8 0h1v1h-1zM10 0h3v1h-3zM14 0h2v1h-2zM18 0h1v1h-1zM22 0h7v1h-7zM0 1h1v1h-1zM6 1h1v1h-1zM9 1h1v1h-1zM11 1h2v1h-2zM17 1h4v1h-4zM22 1h1v1h-1zM28 1h1v1h-1zM0 2h1v1h-1zM2 2h3v1h-3zM6 2h1v1h-1zM9 2h1v1h-1zM11 2h1v1h-1zM14 2h1v1h-1zM17 2h2v1h-2zM20 2h1v1h-1zM22 2h1v1h-1zM24 2h3v1h-3zM28 2h1v1h-1zM0 3h1v1h-1zM2 3h3v1h-3zM6 3h1v1h-1zM8 3h1v1h-1zM10 3h1v1h-1zM12 3h4v1h-4zM18 3h1v1h-1zM22 3h1v1h-1zM24 3h3v1h-3zM28 3h1v1h-1zM0 4h1v1h-1zM2 4h3v1h-3zM6 4h1v1h-1zM8 4h1v1h-1zM13 4h6v1h-6zM22 4h1v1h-1zM24 4h3v1h-3zM28 4h1v1h-1zM0 5h1v1h-1zM6 5h1v1h-1zM8 5h3v1h-3zM13 5h2v1h-2zM16 5h2v1h-2zM19 5h2v1h-2zM22 5h1v1h-1zM28 5h1v1h-1zM0 6h7v1h-7zM8 6h1v1h-1zM10 6h1v1h-1zM12 6h1v1h-1zM14 6h1v1h-1zM16 6h1v1h-1zM18 6h1v1h-1zM20 6h1v1h-1zM22 6h7v1h-7zM8 7h2v1h-2zM11 7h1v1h-1zM14 7h2v1h-2zM17 7h4v1h-4zM0 8h1v1h-1zM4 8h1v1h-1zM6 8h3v1h-3zM17 8h2v1h-2zM20 8h6v1h-6zM28 8h1v1h-1zM0 9h1v1h-1zM3 9h3v1h-3zM7 9h1v1h-1zM10 9h4v1h-4zM15 9h4v1h-4zM22 9h7v1h-7zM0 10h1v1h-1zM2 10h1v1h-1zM6 10h1v1h-1zM8 10h1v1h-1zM11 10h2v1h-2zM15 10h2v1h-2zM18 10h1v1h-1zM20 10h2v1h-2zM23 10h2v1h-2zM28 10h1v1h-1zM0 11h2v1h-2zM3 11h2v1h-2zM7 11h1v1h-1zM10 11h2v1h-2zM15 11h1v1h-1zM17 11h1v1h-1zM23 11h1v1h-1zM25 11h1v1h-1zM27 11h2v1h-2zM0 12h10v1h-10zM11 12h1v1h-1zM17 12h1v1h-1zM19 12h2v1h-2zM23 12h1v1h-1zM27 12h1v1h-1zM0 13h2v1h-2zM5 13h1v1h-1zM7 13h2v1h-2zM11 13h1v1h-1zM13 13h1v1h-1zM15 13h2v1h-2zM22 13h7v1h-7zM2 14h8v1h-8zM11 14h1v1h-1zM15 14h2v1h-2zM18 14h1v1h-1zM20 14h1v1h-1zM25 14h2v1h-2zM28 14h1v1h-1zM1 15h1v1h-1zM4 15h2v1h-2zM7 15h1v1h-1zM10 15h1v1h-1zM12 15h1v1h-1zM17 15h3v1h-3zM21 15h1v1h-1zM23 15h1v1h-1zM27 15h2v1h-2zM0 16h2v1h-2zM3 16h1v1h-1zM5 16h2v1h-2zM9 16h2v1h-2zM15 16h1v1h-1zM17 16h1v1h-1zM20 16h2v1h-2zM27 16h1v1h-1zM0 17h2v1h-2zM4 17h1v1h-1zM10 17h1v1h-1zM12 17h2v1h-2zM15 17h1v1h-1zM17 17h2v1h-2zM21 17h5v1h-5zM27 17h2v1h-2zM2 18h3v1h-3zM6 18h2v1h-2zM11 18h3v1h-3zM15 18h1v1h-1zM18 18h1v1h-1zM21 18h3v1h-3zM26 18h1v1h-1zM28 18h1v1h-1zM2 19h1v1h-1zM4 19h1v1h-1zM8 19h1v1h-1zM11 19h1v1h-1zM14 19h1v1h-1zM16 19h4v1h-4zM23 19h1v1h-1zM27 19h2v1h-2zM0 20h2v1h-2zM4 20h1v1h-1zM6 20h1v1h-1zM10 20h2v1h-2zM13 20h2v1h-2zM16 20h2v1h-2zM19 20h7v1h-7zM28 20h1v1h-1zM8 21h1v1h-1zM11 21h2v1h-2zM14 21h3v1h-3zM20 21h1v1h-1zM24 21h1v1h-1zM28 21h1v1h-1zM0 22h7v1h-7zM8 22h1v1h-1zM10 22h1v1h-1zM12 22h5v1h-5zM19 22h2v1h-2zM22 22h1v1h-1zM24 22h3v1h-3zM28 22h1v1h-1zM0 23h1v1h-1zM6 23h1v1h-1zM9 23h1v1h-1zM11 23h3v1h-3zM16 23h2v1h-2zM19 23h2v1h-2zM24 23h1v1h-1zM28 23h1v1h-1zM0 24h1v1h-1zM2 24h3v1h-3zM6 24h1v1h-1zM8 24h1v1h-1zM10 24h1v1h-1zM13 24h1v1h-1zM16 24h2v1h-2zM19 24h7v1h-7zM28 24h1v1h-1zM0 25h1v1h-1zM2 25h3v1h-3zM6 25h1v1h-1zM10 25h2v1h-2zM14 25h5v1h-5zM20 25h2v1h-2zM23 25h1v1h-1zM28 25h1v1h-1zM0 26h1v1h-1zM2 26h3v1h-3zM6 26h1v1h-1zM13 26h1v1h-1zM15 26h1v1h-1zM25 26h4v1h-4zM0 27h1v1h-1zM6 27h1v1h-1zM9 27h2v1h-2zM12 27h4v1h-4zM17 27h2v1h-2zM20 27h3v1h-3zM24 27h2v1h-2zM27 27h2v1h-2zM0 28h7v1h-7zM8 28h2v1h-2zM12 28h1v1h-1zM14 28h1v1h-1zM17 28h1v1h-1zM20 28h1v1h-1zM24 28h1v1h-1zM27 28h1v1h-1z"/></svg>
+    <div>
+      <p>Linking chat apps happens in Spark for Android.</p>
+      <p class="small">Scan with your Android phone to get Spark for Android.</p>
+      <a class="lnk blue" href="/android">Install steps <span class="ar" aria-hidden="true">→</span></a>
+    </div>
+  </div>
+  <p class="small" id="iphoneToo" hidden>iPhone can’t link chat apps: Apple doesn’t let apps read other apps’ notifications. Your mail and calendar still work in Spark.</p>
+
+  <h2 class="ml">Works with</h2>
+  <ul class="chips">
+    <li>KakaoTalk</li><li>WhatsApp</li><li>LINE</li><li>Instagram</li><li>Messenger</li><li>Telegram</li><li>WeChat</li><li>Viber</li><li>Google Messages</li><li>Samsung Messages</li><li>Text messages</li><li>Discord</li><li>Slack</li><li>Microsoft Teams</li>
+  </ul>
+</section>
+
+<p class="small privacy">Messages stay on your phone for 48 hours. They are sent only when you press the spark or ask a question, and are not stored on our servers.</p>
+
+<footer>
+  <a class="ml" href="/app">Open Spark</a><a class="ml" href="/android">Android app</a><a class="ml" href="/privacy">Privacy</a><a class="ml" href="/terms">Terms</a>
+  <select class="langsel" data-lang-select aria-label="Language"><option>English</option></select>
+</footer>
+</main>
+<script src="/i18n.js"></script>
+<script src="/apps.js"></script>
+</body>
+</html>
