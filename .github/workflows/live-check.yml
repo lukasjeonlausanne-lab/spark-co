@@ -23,6 +23,10 @@ jobs:
         id: check
         run: |
           : > problems.md
+          # While the site shows "Optimizing server" on purpose, there is nothing to report.
+          if curl -s --max-time 30 "$SITE/healthz" | jq -e '.maintenance == true' > /dev/null 2>&1; then
+            echo "Maintenance mode is on; skipping the checks."; echo "failed=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
           for p in / /app /privacy /terms /it /manifest.webmanifest; do
             code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 30 "$SITE$p" || echo 000)
             [ "$code" = "200" ] || echo "- \`$p\` answered $code instead of 200" >> problems.md

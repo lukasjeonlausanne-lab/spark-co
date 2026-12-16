@@ -52,11 +52,39 @@ try {
   console.error('[startup]', e.message);
 }
 
+// Every page a person can open. During maintenance all of them show the "Optimizing server" page.
+const OTHER_PAGES = new Set(['/apps', '/android', '/apps.html', '/android.html', '/app.html', '/login.html', '/index.html', '/privacy', '/terms', '/it', '/privacy.html', '/terms.html', '/it.html']);
+const maintenanceOn = (env) => String(env.MAINTENANCE || '').toLowerCase() === 'on';
+
+async function maintenance(request, env, url, country) {
+  // The API and sign-in answer with a short message; pages get the full "Optimizing server" page.
+  if (url.pathname.startsWith('/api/') || request.method !== 'GET') {
+    return new Response(JSON.stringify({ error: 'maintenance', message: 'Spark is being updated. Try again in a few minutes.' }), {
+      status: 503, headers: { 'content-type': 'application/json', 'retry-after': '300', 'cache-control': 'no-store' },
+    });
+  }
+  const res = await env.ASSETS.fetch(new Request(new URL('/maintenance', url), { headers: request.headers }));
+  const out = new Response(res.body, { status: 503, headers: res.headers });
+  for (const [k, v] of Object.entries(PAGE_HEADERS)) out.headers.set(k, v);
+  out.headers.set('retry-after', '300');
+  out.headers.set('cache-control', 'no-store');
+  if (country) out.headers.append('set-cookie', `spark_country=${country}; Path=/; Max-Age=86400; SameSite=Lax; Secure`);
+  return out;
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
+    const country = String(request.cf?.country || '').replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase();
+    // Maintenance: set MAINTENANCE to "on" in wrangler.jsonc (or the dashboard). /healthz keeps working.
+    if (maintenanceOn(env) && env.ASSETS && url.pathname !== '/healthz'
+      && (PAGES.has(url.pathname) || OTHER_PAGES.has(url.pathname) || url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/'))) {
+      return maintenance(request, env, url, country);
+    }
+    if (OTHER_PAGES.has(url.pathname) && !['/privacy', '/terms', '/it', '/privacy.html', '/terms.html', '/it.html'].includes(url.pathname) && env.ASSETS) {
+      return env.ASSETS.fetch(request);
+    }
     if (PAGES.has(url.pathname) && env.ASSETS) {
-      const country = String(request.cf?.country || '').replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase();
       // Spark itself needs a Spark account: without a session cookie, go to the sign-in page.
       // (Whether the cookie is still valid is checked by /api/me once the page loads.)
       if (url.pathname === '/app' && !/(?:^|;\s*)spark_user\.0=[^;]/.test(request.headers.get('cookie') || '')) {

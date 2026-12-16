@@ -561,9 +561,10 @@ export function createApp(env = process.env, opts = {}) {
   let deep = { at: 0, result: null };
   app.get('/healthz', async (req, res) => {
     res.set('Cache-Control', 'no-store');
-    if (req.query.deep !== '1') return res.json({ ok: true });
+    const maintenance = String(env.MAINTENANCE || '').toLowerCase() === 'on';
+    if (req.query.deep !== '1') return res.json({ ok: true, maintenance });
     if (!deep.result || Date.now() - deep.at > 10 * 60 * 1000) deep = { at: Date.now(), result: await aiHealth(AI) };
-    res.status(deep.result.ok ? 200 : 503).json({ ok: deep.result.ok, signIn: NYL.enabled || Object.values(PROV).some((p) => p.enabled), ai: deep.result, checked: new Date(deep.at).toISOString() });
+    res.status(deep.result.ok ? 200 : 503).json({ ok: deep.result.ok, maintenance, signIn: NYL.enabled || Object.values(PROV).some((p) => p.enabled), ai: deep.result, checked: new Date(deep.at).toISOString() });
   });
 
   // Spark itself needs a Spark account. (The sign-in page checks /api/me and moves signed-in

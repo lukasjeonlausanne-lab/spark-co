@@ -11,10 +11,12 @@
     "directory": "./public",
     "binding": "ASSETS",
     "not_found_handling": "single-page-application",
-    "run_worker_first": ["/", "/app", "/api/*", "/auth/*", "/privacy", "/terms", "/it", "/privacy.html", "/terms.html", "/it.html", "/healthz", "/login"]
+    "run_worker_first": ["/", "/app", "/api/*", "/auth/*", "/privacy", "/terms", "/it", "/privacy.html", "/terms.html", "/it.html", "/healthz", "/login", "/login.html", "/app.html", "/index.html", "/apps", "/apps.html", "/android", "/android.html"]
   },
   "vars": {
     "COMPANY_NAME": "Spark & Co",
+    // "on" shows the "Optimizing server" page everywhere (while Spark is being updated); "off" for normal.
+    "MAINTENANCE": "on",
     // The main address; the app for it is built at startup. Sign-in still works on any address.
     "SITE_URL": "https://spark.sparkandco.workers.dev",
     "NYLAS_CLIENT_ID": "7ff95316-35ff-4330-8aaa-3bbace4b520b",
