@@ -252,6 +252,6 @@ gradle assembleRelease                      # signed build, needs the key below
 
 ## Before you launch
 
-- `CONTACT_EMAIL` is snc.support@sparkandco.app (Google Workspace; its MX record `smtp.google.com` is in Cloudflare DNS). Have someone qualified review the Privacy and Terms pages for your country.
+- `CONTACT_EMAIL` is snc.support@sparkandco.app (Google Workspace). Mail records in Cloudflare DNS: MX `smtp.google.com`, SPF `v=spf1 include:_spf.google.com ~all`, DKIM `google._domainkey`. Still to add: DMARC, a TXT record named `_dmarc` with `v=DMARC1; p=quarantine; adkim=r; aspf=r`, so nobody can send mail that pretends to be from @sparkandco.app. Security reviewers can read `SECURITY.md`; problems are reported via `/.well-known/security.txt`. The sitemap is submitted in Google Search Console. Have someone qualified review the Privacy and Terms pages for your country.
 - Payments are not included yet. Stripe can be added later for the $10 a month plan.
 - Third-party code: Lenis smooth scrolling (MIT licence, `public/vendor/LENIS-LICENSE.txt`).
