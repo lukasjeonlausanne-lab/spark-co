@@ -94,6 +94,8 @@ export function createApp(env = process.env, opts = {}) {
     crossOriginEmbedderPolicy: false,
     frameguard: env.SPACE_ID ? false : { action: 'deny' },
   }));
+  // Only the microphone (for speaking a question) may be used, and only by Spark itself.
+  app.use((req, res, next) => { res.set('permissions-policy', 'camera=(), geolocation=(), microphone=(self), payment=(), usb=(), browsing-topics=()'); next(); });
   app.use(express.json({ limit: '200kb' }));
 
   const sameOrigin = (req, res, next) => {

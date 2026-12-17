@@ -1,0 +1,6 @@
+# How to report a security problem in Spark (https://sparkandco.app).
+Contact: mailto:snc.support@sparkandco.app
+Expires: 2027-12-31T23:59:00.000Z
+Preferred-Languages: en, ko
+Canonical: https://sparkandco.app/.well-known/security.txt
+Policy: https://github.com/lukasjeonlausanne-lab/spark-co/blob/main/SECURITY.md

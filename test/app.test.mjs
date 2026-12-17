@@ -441,3 +441,18 @@ test('without SESSION_SECRET the cookie key comes from the Google secret, so eve
   assert.equal((await rb.json()).error, 'no_accounts', 'signed in, just nothing connected');
   initKey(env.SESSION_SECRET); // put the shared test key back for the other tests
 });
+
+test('pages carry the security headers a security review looks for', async () => {
+  const s = createApp(env).listen(0);
+  const r = await realFetch(`http://127.0.0.1:${s.address().port}/`);
+  s.close();
+  const h = (n) => r.headers.get(n) || '';
+  assert.match(h('content-security-policy'), /default-src 'self'/);
+  assert.match(h('content-security-policy'), /frame-ancestors 'none'|frame-ancestors/);
+  assert.match(h('content-security-policy'), /object-src 'none'/);
+  assert.equal(h('x-content-type-options'), 'nosniff');
+  assert.equal(h('referrer-policy'), 'no-referrer');
+  assert.equal(h('cross-origin-opener-policy'), 'same-origin');
+  assert.match(h('permissions-policy'), /camera=\(\).*microphone=\(self\)/);
+  assert.equal(h('x-powered-by'), '');
+});

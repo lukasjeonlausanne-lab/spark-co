@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://spark.sparkandco.workers.dev/</loc></url>
-  <url><loc>https://spark.sparkandco.workers.dev/android</loc></url>
-  <url><loc>https://spark.sparkandco.workers.dev/apps</loc></url>
-  <url><loc>https://spark.sparkandco.workers.dev/privacy</loc></url>
-  <url><loc>https://spark.sparkandco.workers.dev/terms</loc></url>
+  <url><loc>https://sparkandco.app/</loc></url>
+  <url><loc>https://sparkandco.app/apps</loc></url>
+  <url><loc>https://sparkandco.app/android</loc></url>
+  <url><loc>https://sparkandco.app/it</loc></url>
+  <url><loc>https://sparkandco.app/privacy</loc></url>
+  <url><loc>https://sparkandco.app/terms</loc></url>
 </urlset>
