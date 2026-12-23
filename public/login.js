@@ -13,6 +13,7 @@
     email_taken: 'An account with this email already exists.',
     wrong: 'Email or password is wrong.',
     wrong_code: 'Email or recovery code is wrong.',
+    mismatch: 'The passwords don’t match.',
     locked: 'Too many tries. Try again in 15 minutes.',
     rate_limited: 'Too many requests. Try again later.',
     accounts_down: 'Could not reach your Spark account. Try again.',
@@ -78,6 +79,9 @@
     const input = b.parentElement.querySelector('input');
     const on = input.type === 'password';
     input.type = on ? 'text' : 'password';
+    // The confirm field follows the same show/hide choice.
+    const again = input.form && input.form.password2;
+    if (again) again.type = input.type;
     b.setAttribute('aria-pressed', String(on));
     b.setAttribute('aria-label', T(on ? 'Hide password' : 'Show password'));
   });
@@ -88,6 +92,14 @@
     form.querySelectorAll('input').forEach((i) => { i.readOnly = on; });
     if (on) form.querySelector('.msg').textContent = '';
   }
+  // Say right away when the second password doesn't match the first.
+  document.addEventListener('input', (e) => {
+    const f = e.target.form;
+    if (!f || !f.password2 || !['password', 'password2'].includes(e.target.name)) return;
+    const a = f.password.value, b = f.password2.value, m = f.querySelector('.msg'), txt = T(ERRORS.mismatch);
+    if (b && b.length >= a.length && a !== b) m.textContent = txt;
+    else if (m.textContent === txt) m.textContent = '';
+  });
   const say = (form, code) => { form.querySelector('.msg').textContent = T(ERRORS[code] || 'Something went wrong. Try again.'); };
   const validEmail = (e) => /^[^\s@]+@[^\s@]+\.[^\s@.]{2,}$/.test(e);
 
@@ -123,6 +135,7 @@
     const email = KEY.normEmail(f.email.value);
     if (!validEmail(email)) { say(f, 'bad_email'); f.email.focus(); return; }
     if (f.password.value.length < KEY.MIN) { say(f, 'bad_key'); f.password.focus(); return; }
+    if (f.password2.value !== f.password.value) { say(f, 'mismatch'); f.password2.focus(); f.password2.select(); return; }
     busy(f, true);
     const key = await KEY.derive(email, f.password.value);
     const r = await post('/api/account/signup', { email, name: f.name.value.trim(), key, keep: f.keep.checked });
@@ -144,6 +157,7 @@
     if (!validEmail(email)) { say(f, 'bad_email'); f.email.focus(); return; }
     if (f.code.value.replace(/[^0-9a-z]/gi, '').length < 16) { say(f, 'wrong_code'); f.code.focus(); return; }
     if (f.password.value.length < KEY.MIN) { say(f, 'bad_key'); f.password.focus(); return; }
+    if (f.password2.value !== f.password.value) { say(f, 'mismatch'); f.password2.focus(); f.password2.select(); return; }
     busy(f, true);
     const key = await KEY.derive(email, f.password.value);
     const r = await post('/api/account/recover', { email, code: f.code.value, key });

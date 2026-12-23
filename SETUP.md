@@ -139,6 +139,16 @@ Any other Node.js host works too: run `npm ci --omit=dev` and `npm start`, and s
 
 ---
 
+## Changing the live site (rule: maintenance first)
+
+Every change to the live server goes up behind the maintenance page:
+
+1. Set `"MAINTENANCE": "on"` in `wrangler.jsonc`, push, and check that sparkandco.app shows "Optimizing server".
+2. Push the change (tests must pass: `npm test` shows `# fail 0`).
+3. Set `"MAINTENANCE": "off"`, push, and check the site right away. If something is wrong, turn it back on.
+
+During maintenance every page and the API answer with the maintenance page (`/healthz` keeps working). The privacy policy and terms stay readable, because Google's reviewers check them.
+
 ## How it works
 
 | Address | What it does |

@@ -139,6 +139,23 @@ async function phoneMessages() {
 }
 const greetWord = () => { const h = new Date().getHours(); return h < 5 || h >= 18 ? 'evening.' : h < 12 ? 'morning.' : 'afternoon.'; };
 const GREET_ID = { 'morning.': 'g_m', 'afternoon.': 'g_a', 'evening.': 'g_e' };
+// Nothing linked yet (and the accounts have loaded): show "Connect mail" buttons that lead to Connected accounts.
+const needsConnect = () => !linked().length && !phoneActive() && SOURCES.some((s) => S[s.id].state === 'ready');
+const connBtn = () => `<a class="btn solid conn" href="#sources" data-go="#sources"><span>${esc(T('Connect mail'))}</span><svg class="ar" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 4v15M6 13l6 6 6-6"/></svg></a>`;
+const emptyPri = () => `<li><span class="n">—</span><b class="empty"><em>${T('Nothing yet.')}</em></b><span class="ml"></span><small>${T('Your priorities appear once your assistant has read your day.')}</small>${needsConnect() ? `<div>${connBtn()}</div>` : ''}</li>`;
+function syncConnect() {
+  $('#connB').hidden = Boolean(brief) || !needsConnect();
+  if (brief) return;
+  renderFeed(null);
+  $('#pri').innerHTML = emptyPri();
+  watch($('#pri'));
+}
+document.addEventListener('click', (e) => {
+  const a = e.target.closest('[data-go]');
+  if (!a) return;
+  e.preventDefault();
+  go(a.dataset.go);
+});
 const idleLine = () => T(linked().length || phoneActive() ? 'Press the blue button. Spark checks your mail, calendar and messages.' : 'Connect your mail below, then press the blue button.');
 
 /* ---------- accounts ---------- */
@@ -170,6 +187,7 @@ function renderSources() {
   $('#warn').hidden = !$('#warn').textContent;
   $('#pips').innerHTML = SOURCES.map((s) => `<i class="${S[s.id].state === 'linked' ? 'on' : ''}"></i>`).join('');
   if (!brief) $('#spoken').textContent = idleLine();
+  syncConnect();
   renderAccList();
 }
 // Chat apps on the phone have their own page, /apps. Inside Spark for Android the card shows
@@ -297,7 +315,9 @@ function renderFeed(list) {
   $('#cChat').textContent = list ? items.length - mail : '–';
   for (const b of document.querySelectorAll('#chips button')) b.setAttribute('aria-pressed', String(b.dataset.f === feedFilter));
   if (!list) {
-    el.innerHTML = `<li class="nf-empty">${esc(T('Press the blue button, and every email and message that came in shows up here.'))}</li>`;
+    el.innerHTML = needsConnect()
+      ? `<li class="nf-empty">${esc(T('Connect your mail first. Then every email and message that came in shows up here.'))}<div>${connBtn()}</div></li>`
+      : `<li class="nf-empty">${esc(T('Press the blue button, and every email and message that came in shows up here.'))}</li>`;
     $('#moreB').hidden = true;
     return;
   }
@@ -335,13 +355,15 @@ function render(b) {
     $('#spoken').textContent = idleLine();
     $('#spkB').hidden = true;
     renderFeed(null);
-    $('#pri').innerHTML = `<li><span class="n">—</span><b class="empty"><em>${T('Nothing yet.')}</em></b><span class="ml"></span><small>${T('Your priorities appear once your assistant has read your day.')}</small></li>`;
+    $('#pri').innerHTML = emptyPri();
+    $('#connB').hidden = !needsConnect();
     $('#sch').innerHTML = `<article class="ev"><span class="ml">${T('Today')}</span><span class="tm"><em>—</em></span><div><b>${T('Your day appears here.')}</b></div></article>`;
     $('#mailL').innerHTML = none(T('Nothing yet.')); $('#chat').innerHTML = none(T('Nothing yet.'));
     watch($('main'));
     return;
   }
   setHeadline(b.headline);
+  $('#connB').hidden = true;
   $('#spoken').textContent = b.spoken || '';
   $('#spkB').hidden = !canSpeak || !b.spoken;
   renderFeed(feed);
@@ -606,6 +628,7 @@ $('#pwForm').addEventListener('submit', async (e) => {
   msg.classList.remove('ok');
   if (!f.cur.value) { f.cur.focus(); return; }
   if (f.pw.value.length < SparkKey.MIN) { msg.textContent = T('Use at least 8 characters.'); f.pw.focus(); return; }
+  if (f.pw2.value !== f.pw.value) { msg.textContent = T('The passwords don’t match.'); f.pw2.focus(); return; }
   formBusy(f, true); msg.textContent = '';
   try {
     const [key, newKey] = await Promise.all([SparkKey.derive(me.email, f.cur.value), SparkKey.derive(me.email, f.pw.value)]);
