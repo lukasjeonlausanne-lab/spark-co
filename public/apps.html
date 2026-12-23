@@ -14,24 +14,22 @@
 <meta property="og:title" content="Messaging apps · Spark &amp; Co">
 <meta property="og:description" content="Link KakaoTalk, WhatsApp, LINE, Instagram and other chat apps to Spark with Spark for Android.">
 <meta property="og:image" content="https://sparkandco.app/og-image.jpg">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;1,400;1,500&family=Inter:wght@300;400;500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="/fonts/pretendard/pretendard.css">
 <link rel="stylesheet" href="/theme.css">
 <script src="/theme.js"></script>
 <style>
-:root{color-scheme:dark;--bg:#0a0a0a;--ink:#f4f4f2;--soft:rgba(244,244,242,.82);--dim:rgba(244,244,242,.58);--faint:rgba(244,244,242,.42);--hair:rgba(244,244,242,.14);--blue:#1044fc;--blue2:#6f8cff;--red:#ff6b6b;--serif:"Cormorant Garamond","Times New Roman",serif;--sans:"Inter",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif;--ease:cubic-bezier(.2,.7,.1,1)}
+:root{color-scheme:dark;--bg:#0a0a0a;--ink:#f4f4f2;--soft:rgba(244,244,242,.82);--dim:rgba(244,244,242,.66);--faint:rgba(244,244,242,.5);--hair:rgba(244,244,242,.14);--blue:#1044fc;--blue2:#6f8cff;--red:#ff6b6b;--serif:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Segoe UI","Noto Sans KR","Malgun Gothic",sans-serif;--sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Segoe UI","Noto Sans KR","Malgun Gothic",sans-serif;--ease:cubic-bezier(.2,.7,.1,1)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html.i18n-wait body{visibility:hidden;animation:i18nshow 0s 1.5s forwards}
 @keyframes i18nshow{to{visibility:visible}}
 html:lang(ko){word-break:keep-all}
-body{margin:0;background:var(--bg);color:var(--ink);font:300 17px/1.7 var(--sans);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 17px/1.7 var(--sans);-webkit-font-smoothing:antialiased;-webkit-tap-highlight-color:transparent}
 main{max-width:720px;margin:0 auto;padding:max(28px,env(safe-area-inset-top)) 24px max(72px,env(safe-area-inset-bottom))}
 a{color:var(--blue2)}
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 :focus-visible{outline:2px solid var(--blue2);outline-offset:3px;border-radius:4px}
-.ml{font:500 11px/1.4 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--dim);text-decoration:none}
+.ml{font:600 13px/1.4 var(--sans);letter-spacing:-.005em;color:var(--dim);text-decoration:none}
 html.nolatin .ml,html.nolatin .lnk,html.nolatin .dl{letter-spacing:.04em;text-transform:none}
 html.rtl *{letter-spacing:0!important}
 html.rtl .ar{display:inline-block;transform:scaleX(-1)}
@@ -39,8 +37,8 @@ header{display:flex;justify-content:space-between;align-items:center;gap:16px;pa
 header img{height:30px;width:auto;display:block}
 header .ml{min-height:44px;display:inline-flex;align-items:center}
 .hr{display:flex;align-items:center;gap:14px}
-h1{font:600 clamp(52px,10vw,92px)/.98 var(--serif);letter-spacing:-.025em;margin:14px 0 18px}
-h1 em{font-style:italic;font-weight:400}
+h1{font:700 clamp(40px,8vw,68px)/1.04 var(--serif);letter-spacing:-.045em;margin:14px 0 18px}
+h1 em{font-style:normal;font-weight:inherit}
 html.nolatin h1{letter-spacing:-.01em;line-height:1.15}html.nolatin em{font-style:normal}
 .lede{font-size:19px;color:var(--soft);max-width:34em;margin:0 0 44px}
 h2{margin:44px 0 6px}
@@ -61,7 +59,7 @@ h2{margin:44px 0 6px}
 .tg::after{content:"";position:absolute;top:3px;left:3px;width:18px;height:18px;border-radius:50%;background:var(--faint);transition:transform .4s var(--ease),background .4s}
 .tg:checked{background:var(--blue);border-color:var(--blue)}.tg:checked::after{transform:translateX(20px);background:#fff}
 html.rtl .tg:checked::after{transform:translateX(-20px)}html.rtl .tg::after{left:auto;right:3px}
-.lnk{font:500 11px/1 var(--sans);letter-spacing:.2em;text-transform:uppercase;color:var(--ink);min-height:44px;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
+.lnk{font:600 14px/1 var(--sans);letter-spacing:-.01em;color:var(--ink);min-height:44px;display:inline-flex;align-items:center;gap:8px;text-decoration:none}
 .lnk.danger{color:var(--red)}
 .lnk.blue{color:var(--blue2)}
 /* access step */
@@ -72,7 +70,7 @@ html.rtl .tg:checked::after{transform:translateX(-20px)}html.rtl .tg::after{left
 .step p{margin:8px 0 0;color:var(--soft);font-size:15px}
 .step .okmark{display:inline-flex;align-items:center;gap:8px;color:var(--blue2)}
 .step .okmark i{width:8px;height:8px;border-radius:50%;background:var(--blue)}
-.pill{display:inline-flex;align-items:center;gap:10px;background:var(--blue);color:#fff;border-radius:99px;padding:0 22px;min-height:46px;font:500 12px/1 var(--sans);letter-spacing:.14em;text-transform:uppercase;text-decoration:none;transition:background .3s}
+.pill{display:inline-flex;align-items:center;gap:10px;background:var(--blue);color:#fff;border-radius:99px;padding:0 22px;min-height:46px;font:600 14px/1 var(--sans);letter-spacing:-.01em;text-decoration:none;transition:background .3s}
 .pill:hover{background:#2a5bff}
 html.nolatin .pill{letter-spacing:.04em;text-transform:none;font-size:14px}
 .master{margin-bottom:8px}
@@ -80,7 +78,7 @@ html.nolatin .pill{letter-spacing:.04em;text-transform:none;font-size:14px}
 details{margin-top:28px}
 summary{cursor:pointer;list-style:none;min-height:44px;display:flex;align-items:center;gap:10px}
 summary::-webkit-details-marker{display:none}
-summary::after{content:"+";font:300 18px/1 var(--sans);color:var(--dim)}
+summary::after{content:"+";font:400 18px/1 var(--sans);color:var(--dim)}
 details[open] summary::after{content:"\2212"}
 details .row b{font-size:22px;color:var(--faint)}
 .foot{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-top:24px}
@@ -89,7 +87,7 @@ details .row b{font-size:22px;color:var(--faint)}
 /* outside the app */
 .card{border:1px solid var(--hair);border-radius:22px;padding:28px;margin-bottom:28px}
 .card p{margin:0 0 18px;color:var(--soft)}
-.dl{display:inline-flex;align-items:center;gap:12px;background:var(--blue);color:#fff;text-decoration:none;border-radius:99px;padding:0 26px;min-height:52px;font:500 13px/1 var(--sans);letter-spacing:.12em;text-transform:uppercase;transition:background .3s}
+.dl{display:inline-flex;align-items:center;gap:12px;background:var(--blue);color:#fff;text-decoration:none;border-radius:99px;padding:0 26px;min-height:52px;font:600 14px/1 var(--sans);letter-spacing:-.01em;transition:background .3s}
 .dl:hover{background:#2a5bff}
 .card .more{display:flex;flex-wrap:wrap;gap:4px 26px;margin-top:10px}
 .qrcard{display:grid;grid-template-columns:auto 1fr;gap:28px;align-items:center}

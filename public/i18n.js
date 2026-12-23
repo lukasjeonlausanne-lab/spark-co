@@ -108,16 +108,18 @@
   root.classList.toggle('nospace', NOSPACE.has(lang));
   root.classList.toggle('rtl', RTL.has(lang));
 
-  // Fonts for non-Latin scripts: only this language's font is requested.
-  const [, , sansF, serifF] = LANGS[lang];
-  if (sansF || serifF) {
-    const fam = [sansF && `family=${sansF.replace(/ /g, '+')}:wght@300;400;500`, serifF && `family=${serifF.replace(/ /g, '+')}:wght@400;500;600;700`].filter(Boolean).join('&');
+  // Fonts: Pretendard (Latin and Korean) is on every page. Other scripts add their own Noto Sans,
+  // and only this language's font is requested. Japanese and Chinese put theirs first for the right Han forms.
+  const [, , sansF] = LANGS[lang];
+  if (sansF && lang !== 'ko') {
     const link = document.createElement('link');
     link.rel = 'stylesheet';
-    link.href = `https://fonts.googleapis.com/css2?${fam}&display=swap`;
+    link.href = `https://fonts.googleapis.com/css2?family=${sansF.replace(/ /g, '+')}:wght@400;500;600;700&display=swap`;
     document.head.appendChild(link);
-    if (serifF) root.style.setProperty('--serif', `"Cormorant Garamond","${serifF}","Times New Roman",serif`);
-    if (sansF) root.style.setProperty('--sans', `"Inter","${sansF}",-apple-system,BlinkMacSystemFont,"Helvetica Neue",Arial,sans-serif`);
+    const pret = '"Pretendard Variable",Pretendard';
+    const stack = ['ja', 'zh-CN', 'zh-TW'].includes(lang) ? `"${sansF}",${pret}` : `${pret},"${sansF}"`;
+    root.style.setProperty('--sans', `${stack},-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif`);
+    root.style.setProperty('--serif', 'var(--sans)');
   }
 
   function translatePage() {

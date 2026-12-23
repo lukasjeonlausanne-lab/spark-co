@@ -497,6 +497,12 @@ mic.addEventListener('click', () => {
 
 /* ---------- events ---------- */
 $('#goB').addEventListener('click', runBrief);
+// One soft ring each time the blue button is pressed.
+$('#goB').addEventListener('pointerdown', (e) => {
+  const b = e.currentTarget;
+  b.classList.remove('tap'); void b.offsetWidth; b.classList.add('tap');
+  setTimeout(() => b.classList.remove('tap'), 800);
+});
 $('#srcs').addEventListener('click', (e) => {
   const d = e.target.closest('button[data-dc]');
   if (d) { armDisconnect(d); return; }
@@ -734,9 +740,11 @@ if (!reduce && matchMedia('(hover:hover) and (pointer:fine)').matches) {
     lab.textContent = t ? t.dataset.cursor : '';
   });
   document.addEventListener('pointerleave', () => { tx = ty = -100; });
+  // A gentle pull toward the pointer. It uses the CSS translate property, so hover and press scaling still work.
   for (const m of document.querySelectorAll('.mag')) {
-    m.addEventListener('pointermove', (e) => { const r = m.getBoundingClientRect(); m.style.transform = `translate(${(e.clientX - (r.left + r.width / 2)) * 0.18}px,${(e.clientY - (r.top + r.height / 2)) * 0.18}px)`; });
-    m.addEventListener('pointerleave', () => { m.style.transform = ''; });
+    const k = m.id === 'goB' ? 0.1 : 0.14;
+    m.addEventListener('pointermove', (e) => { const r = m.getBoundingClientRect(); m.style.translate = `${(e.clientX - (r.left + r.width / 2)) * k}px ${(e.clientY - (r.top + r.height / 2)) * k}px`; });
+    m.addEventListener('pointerleave', () => { m.style.translate = ''; });
   }
 }
 
