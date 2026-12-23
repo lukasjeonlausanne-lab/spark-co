@@ -57,6 +57,7 @@ try {
 
 // Every page a person can open. During maintenance all of them show the "Optimizing server" page.
 const OTHER_PAGES = new Set(['/apps', '/android', '/apps.html', '/android.html', '/app.html', '/login.html', '/index.html', '/privacy', '/terms', '/it', '/privacy.html', '/terms.html', '/it.html']);
+const LEGAL = new Set(['/privacy', '/terms', '/privacy.html', '/terms.html']);
 const maintenanceOn = (env) => String(env.MAINTENANCE || '').toLowerCase() === 'on';
 
 async function maintenance(request, env, url, country) {
@@ -83,7 +84,8 @@ export default {
     if (move) return new Response(null, { status: move.status, headers: { location: move.location, 'cache-control': 'no-store' } });
     const country = String(request.cf?.country || '').replace(/[^A-Za-z]/g, '').slice(0, 2).toUpperCase();
     // Maintenance: set MAINTENANCE to "on" in wrangler.jsonc (or the dashboard). /healthz keeps working.
-    if (maintenanceOn(env) && env.ASSETS && url.pathname !== '/healthz'
+    // The privacy policy and terms stay readable during maintenance (Google's reviewers check them).
+    if (maintenanceOn(env) && env.ASSETS && url.pathname !== '/healthz' && !LEGAL.has(url.pathname)
       && (PAGES.has(url.pathname) || OTHER_PAGES.has(url.pathname) || url.pathname.startsWith('/api/') || url.pathname.startsWith('/auth/'))) {
       return maintenance(request, env, url, country);
     }
