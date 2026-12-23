@@ -18,7 +18,7 @@
     // Shown on the privacy, terms and IT pages (Google Workspace mailbox on sparkandco.app).
     "CONTACT_EMAIL": "snc.support@sparkandco.app",
     // "on" shows the "Optimizing server" page everywhere (while Spark is being updated); "off" for normal.
-    "MAINTENANCE": "on",
+    "MAINTENANCE": "off",
     // The main address; the app for it is built at startup. sparkandco.app and www.sparkandco.app are
     // attached as custom domains in the dashboard (Worker → Domains); the old workers.dev address and
     // www. move here (lib/move.js). Kept out of this file so a deploy can't drop them.
