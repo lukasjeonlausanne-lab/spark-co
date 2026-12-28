@@ -28,6 +28,7 @@
 <link rel="stylesheet" href="/fonts/pretendard/pretendard.css">
 <link rel="stylesheet" href="/theme.css">
 <script src="/theme.js"></script>
+<script src="/cursor.js" defer></script>
 <style>
 :root{color-scheme:dark;--bg:#0a0a0a;--surf:#161617;--surf2:#111112;--ink:#f4f4f2;--dim:rgba(244,244,242,.66);--faint:rgba(244,244,242,.5);--hair:rgba(244,244,242,.14);--blue:#1044fc;--blue2:#6f8cff;--red:#ff6b6b;--sans:"Pretendard Variable",Pretendard,-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Segoe UI","Noto Sans KR","Malgun Gothic",sans-serif;--serif:var(--sans);--ease:cubic-bezier(.2,.7,.1,1)}
 *{box-sizing:border-box;min-width:0}
@@ -100,18 +101,8 @@ html.nolatin #about .lede,html.nolatin .ev .tm{font-weight:600}
 <div id="pre" aria-hidden="true"><div class="ct t"></div><div class="ct b"></div><div class="pm"><span class="pd"></span></div></div>
 
 <style>
-#cursor{position:fixed;left:0;top:0;z-index:100;pointer-events:none;width:0;height:0;display:none}
-body.cur #cursor{display:block}
-#cursor .r{position:absolute;left:0;top:0;width:36px;height:36px;transform:translate(-50%,-50%);border-radius:50%;border:1px solid rgba(244,244,242,.55);display:grid;place-items:center;transition:width .45s var(--ease),height .45s var(--ease),background .45s var(--ease),border-color .45s}
-#cursor .d{position:absolute;left:-2px;top:-2px;width:4px;height:4px;border-radius:50%;background:var(--ink)}
-#cursor.hov .r{width:54px;height:54px;border-color:var(--ink)}
-#cursor.big .r{width:92px;height:92px;background:var(--ink);border-color:var(--ink)}
-#cursor.big .d{opacity:0}
-#cursor span{font:600 10px/1 var(--sans);letter-spacing:.2em;color:var(--bg);opacity:0;transition:opacity .3s;white-space:nowrap}
-#cursor.big span{opacity:1}
-body.cur,body.cur a,body.cur button,body.cur label{cursor:none}body.cur input,body.cur select{cursor:auto}
+
 </style>
-<div id="cursor" aria-hidden="true"><div class="r"><span id="curL"></span></div><div class="d"></div></div>
 
 <style>
 .nav{position:fixed;top:14px;left:0;right:0;z-index:40;pointer-events:none}
@@ -620,7 +611,7 @@ html[data-theme=light] .nav .in{background:var(--glass)}
 html[data-theme=light] .ib:hover{background:var(--tint)}
 html[data-theme=light] .langsel option{background:#fff}
 html[data-theme=light] #pre .ct{background:#f5f5f7}
-html[data-theme=light] #cursor .r{border-color:rgba(18,18,20,.45)}
+
 html[data-theme=light] #menu,html[data-theme=light] #about{background:#f5f5f7}
 html[data-theme=light] #menu .glow{background:radial-gradient(circle,rgba(16,68,252,.16),transparent 62%)}
 html[data-theme=light] #about .glow{background:radial-gradient(circle,rgba(16,68,252,.14),transparent 62%)}

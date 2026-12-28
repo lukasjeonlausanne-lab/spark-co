@@ -726,20 +726,8 @@ function onScroll() {
 }
 if (lenis) lenis.on('scroll', onScroll); else addEventListener('scroll', onScroll, { passive: true });
 
-/* ---------- cursor + magnetic ---------- */
+/* ---------- magnetic (the cursor itself is in cursor.js) ---------- */
 if (!reduce && matchMedia('(hover:hover) and (pointer:fine)').matches) {
-  document.body.classList.add('cur');
-  const c = $('#cursor'), lab = $('#curL');
-  let x = -100, y = -100, tx = -100, ty = -100;
-  addEventListener('pointermove', (e) => { tx = e.clientX; ty = e.clientY; }, { passive: true });
-  (function loop() { x += (tx - x) * 0.2; y += (ty - y) * 0.2; c.style.transform = `translate3d(${x}px,${y}px,0)`; requestAnimationFrame(loop); })();
-  document.addEventListener('pointerover', (e) => {
-    const t = e.target.closest('[data-cursor]');
-    const h = !t && e.target.closest('a,button,input,select,label');
-    c.classList.toggle('big', Boolean(t)); c.classList.toggle('hov', Boolean(h));
-    lab.textContent = t ? t.dataset.cursor : '';
-  });
-  document.addEventListener('pointerleave', () => { tx = ty = -100; });
   // A gentle pull toward the pointer. It uses the CSS translate property, so hover and press scaling still work.
   for (const m of document.querySelectorAll('.mag')) {
     const k = m.id === 'goB' ? 0.1 : 0.14;
